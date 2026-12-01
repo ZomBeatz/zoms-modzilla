@@ -204,4 +204,4 @@ Flathub: `packaging/flatpak/` has the manifest, desktop file and metainfo, and h
 
 ## Contact
 
-Made by **ZomBeatz Media** · [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com) · Reddit: [u/ZomBeatzMedia_Dev](https://www.reddit.com/user/ZomBeatzMedia_Dev/)
+Made by **ZomBeatz Media** · [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com)

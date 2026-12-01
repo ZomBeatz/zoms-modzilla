@@ -57,6 +57,6 @@ modules:
     sources:
       - type: git
         url: https://github.com/ZomBeatz/zoms-modzilla.git
-        tag: v0.0.1
+        tag: v0.0.2
       - cargo-sources.json
       - node-sources.json

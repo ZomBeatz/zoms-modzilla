@@ -1,6 +1,6 @@
 {
   "name": "zoms-modzilla-decky",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Zom's Modzilla profiles in the Steam Deck's quick access menu",
   "type": "module",
   "scripts": {

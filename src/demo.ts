@@ -1011,7 +1011,7 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
       return r;
     }
     case "app_update":
-      return { release: null, flatpak: false, version: "0.0.1" };
+      return { release: null, flatpak: false, version: "0.0.2" };
     case "loot_sort":
       return { now: ["Pine Forest.esp", "Frostrim Patch.esp", "Quiet Footsteps.esp"], sorted: { order: ["Frostrim Patch.esp", "Pine Forest.esp", "Quiet Footsteps.esp"], changed: true, unknown: 1, notes: [{ plugin: "Frostrim Patch.esp", kind: "warn", text: "Needs cleaning: 12 identical-to-master records. Clean it with FrostEdit (Quick Auto Clean)." }, { plugin: "Quiet Footsteps.esp", kind: "say", text: "Use the patch for Pine Forest too." }] } };
     case "loot_apply":

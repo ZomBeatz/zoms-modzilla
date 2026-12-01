@@ -41,6 +41,11 @@
     <mediatype>x-scheme-handler/nxm</mediatype>
   </provides>
   <releases>
+    <release version="0.0.2" date="2026-11-30">
+      <description>
+        <p>A new icon; Send from your phone takes links only; the demo has loaders for each game.</p>
+      </description>
+    </release>
     <release version="0.0.1" date="2026-11-23">
       <description>
         <p>First release.</p>

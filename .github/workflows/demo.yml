@@ -33,6 +33,12 @@ jobs:
         run: npx tsc --noEmit && npx vite build --outDir demo-site
         env:
           NEXUS_BASE: /${{ github.event.repository.name }}/
+      # Search engines should send people to the app's page on zombeatzmedia.com, not straight into the demo.
+      - name: Keep the demo out of search results
+        run: |
+          sed -i "s|<title>Zom's Modzilla</title>|<title>Zom's Modzilla live demo</title>|" demo-site/index.html
+          sed -i 's|</head>|<meta name="robots" content="noindex"></head>|' demo-site/index.html
+          grep -q 'content="noindex"' demo-site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: demo-site

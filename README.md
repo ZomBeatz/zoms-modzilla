@@ -14,6 +14,7 @@
 <p align="center">
   <a href="https://github.com/ZomBeatz/zoms-modzilla/releases/latest"><img alt="Download for Linux" src="https://img.shields.io/badge/Linux-Download-2580c3?style=for-the-badge&logo=linux&logoColor=white"></a>
   <a href="https://github.com/ZomBeatz/zoms-modzilla/releases/latest"><img alt="Download for the Steam Deck" src="https://img.shields.io/badge/Steam_Deck-AppImage-2580c3?style=for-the-badge&logo=steamdeck&logoColor=white"></a>
+  <a href="https://zombeatzmedia.com/modzilla/"><img alt="Website: zombeatzmedia.com" src="https://img.shields.io/badge/Website-zombeatzmedia.com-ec6a3f?style=for-the-badge&logo=googlechrome&logoColor=white"></a>
   <a href="https://docs.zombeatzmedia.com/modzilla/"><img alt="Read the guide" src="https://img.shields.io/badge/Read_the-Guide-5b6375?style=for-the-badge&logo=readthedocs&logoColor=white"></a>
   <a href="https://zombeatz.github.io/zoms-modzilla/"><img alt="Try the online demo" src="https://img.shields.io/badge/Try_it-Online_demo-22c55e?style=for-the-badge&logo=googlechrome&logoColor=white"></a>
   <a href="packaging/decky"><img alt="Decky Loader plugin" src="https://img.shields.io/badge/Decky-Plugin-8b5cf6?style=for-the-badge&logo=steam&logoColor=white"></a>

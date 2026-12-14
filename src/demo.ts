@@ -16,7 +16,7 @@ export function on(event: string, handler: (p: unknown) => void) {
 const now = () => Math.floor(Date.now() / 1000);
 
 // Placeholder pictures for the demo: drawn here, so no real game or mod art is used.
-const HUES: Record<string, number> = { cyberhunk2088: 52, frostrim: 210, stardudevalley: 95, crittertamers: 160 };
+const HUES: Record<string, number> = { cyberhunk2088: 52, frostrim: 210, stardudevalley: 95 };
 const hue = (k: string) => HUES[k] ?? [...k].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
 const svg = (w: number, h: number, body: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${body}</svg>`)}`;
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -214,8 +214,6 @@ const games: Game[] = [
   { domain: "cyberhunk2088", name: "Cyberhunk 2088", path: "/home/alex/.local/share/Steam/steamapps/common/Cyberhunk 2088", source: "steam", steamAppId: 9900001, protonPrefix: "/home/alex/.local/share/Steam/steamapps/compatdata/9900001/pfx", modFolder: "", freeSpace: 182_000_000_000, totalSpace: 1_000_000_000_000 },
   { domain: "frostrim", name: "Frostrim: The Elder Moods", path: "/mnt/games/SteamLibrary/steamapps/common/Frostrim: The Elder Moods", source: "steam", steamAppId: 9900002, protonPrefix: "/mnt/games/SteamLibrary/steamapps/compatdata/9900002/pfx", modFolder: "Data", activeProfile: "Winter evenings", saveFolder: "/mnt/games/SteamLibrary/steamapps/compatdata/9900002/pfx/drive_c/users/steamuser/Documents/My Games/Frostrim/Saves", freeSpace: 911_000_000_000, totalSpace: 2_000_000_000_000 },
   { domain: "stardudevalley", name: "Stardude Valley", path: "/home/alex/Games/stardude", source: "added", modFolder: "Mods", launch: "./StardudeLoader", freeSpace: 182_000_000_000, totalSpace: 1_000_000_000_000 },
-  // An Unreal Engine game, for UE4SS and its Lua mods.
-  { domain: "crittertamers", name: "Critter Tamers", path: "/home/alex/.local/share/Steam/steamapps/common/Critter Tamers", source: "steam", steamAppId: 9900003, protonPrefix: "/home/alex/.local/share/Steam/steamapps/compatdata/9900003/pfx", modFolder: "", proton: "GE-Proton9-20", freeSpace: 182_000_000_000, totalSpace: 1_000_000_000_000 },
 ];
 
 const catalog: { mod: ModInfo; files: FileInfo[] }[] = [
@@ -237,7 +235,6 @@ const catalog: { mod: ModInfo; files: FileInfo[] }[] = [
   mod("cyberhunk2088", 9211, "hunkscript", "Kai", "Lets script mods change the game's own code.", [["hunkscript", "MAIN", 1.2]]),
   mod("cyberhunk2088", 9212, "HUNK4ext", "Nova", "Loads plugin mods. Needs Visual C++ in the Proton prefix.", [["HUNK4ext", "MAIN", 0.6]]),
   mod("stardudevalley", 9110, "SDAPI: the Stardude modding API", "Pathos", "Loads Stardude Valley mods and checks them for updates.", [["SDAPI installer", "MAIN", 6]]),
-  mod("crittertamers", 9301, "Bigger Critter Bags", "Robin", "Carry twice as many critters. A UE4SS Lua mod.", [["Bigger Critter Bags", "MAIN", 0.1]]),
 ];
 
 function mod(game: string, id: number, name: string, author: string, summary: string, files: [string, string, number][]) {
@@ -262,7 +259,6 @@ let library: StoredMod[] = [
   stored(catalog[3], [0], 5),
   stored(catalog.find((c) => c.mod.modId === 9201)!, [0], 6),
   stored(catalog.find((c) => c.mod.modId === 9210)!, [0], 6),
-  stored(catalog.find((c) => c.mod.modId === 9301)!, [0], 1),
 ];
 
 function stored(c: (typeof catalog)[number], idx: number[], daysAgo: number): StoredMod {
@@ -393,7 +389,6 @@ let profiles: Profile[] = [
   { id: "p1", name: "Winter evenings", game: "frostrim", mods: [9001, 9002, 9003].map((m) => ({ modId: m, fileId: m * 10, enabled: true })) },
   { id: "p2", name: "Farm life", game: "stardudevalley", mods: [{ modId: 9101, fileId: 91010, enabled: true }] },
   { id: "p4", name: "Neon nights", game: "cyberhunk2088", mods: [9201, 9210].map((m) => ({ modId: m, fileId: m * 10, enabled: true })) },
-  { id: "p5", name: "Critter run", game: "crittertamers", mods: [{ modId: 9301, fileId: 93010, enabled: true }] },
   {
     id: "p3",
     name: "Snowy North (revision 4)",
@@ -726,7 +721,6 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
           { domain: "cyberhunk2088", name: "Cyberhunk 2088", mods: 18400 },
           { domain: "frostrim", name: "Frostrim: The Elder Moods", mods: 102300 },
           { domain: "stardudevalley", name: "Stardude Valley", mods: 21900 },
-          { domain: "crittertamers", name: "Critter Tamers", mods: 3400 },
           { domain: "dungeondelvers", name: "Dungeon Delvers", mods: 2310 },
           { domain: "skyharbor", name: "Sky Harbor Tycoon", mods: 480 },
           { domain: "mechmayhem", name: "Mech Mayhem", mods: 95 },
@@ -980,10 +974,6 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
         r.loadersMissing = [{ loader: "HUNK4ext", mods: ["Hunk Engine Tweaks"] }];
         r.launchFix = { missing: ["version"], current: "", suggested: 'WINEDLLOVERRIDES="version=n,b" %command%' };
       }
-      if (a.id === "p5") {
-        r.loadersMissing = [{ loader: "UE4SS", mods: ["Bigger Critter Bags"] }];
-        r.launchFix = { missing: ["dwmapi"], current: "", suggested: 'WINEDLLOVERRIDES="dwmapi=n,b" %command%' };
-      }
       // The farm profile's last run had SMAPI skip mods.
       if (a.id === "p2")
         r.gameLog = {
@@ -1091,7 +1081,6 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
         { id: "reshade-dxgi", name: "ReShade (DirectX 10–12)", what: "Post-processing shaders: colour, sharpening, ambient occlusion.", dll: "dxgi" },
         { id: "reshade-d3d9", name: "ReShade (DirectX 9)", what: "ReShade for older DirectX 9 games.", dll: "d3d9" },
       ];
-      if (a.game === "crittertamers") return [{ id: "ue4ss", name: "UE4SS", what: "Lua and Blueprint mods for Unreal Engine games, and the mods that need it.", dll: "dwmapi" }, ...reshade];
       return a.game === "stardudevalley" ? [] : reshade;
     }
     case "loader_install": {

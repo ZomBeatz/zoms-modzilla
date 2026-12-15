@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import type { Ctx } from "../App";
 import { PhoneSendButton } from "../PhoneSend";
-import { DISCORD, openUrl } from "../api";
+import { openUrl } from "../api";
+import { DiscordCard } from "../DiscordCard";
 
 const DOCS = "https://docs.zombeatzmedia.com/modzilla/";
 /** Each guide's full page in the online guide. */
@@ -185,13 +186,9 @@ export function Guide({ go }: Ctx) {
         >
           online guide
         </a>
-        . Still stuck? Ask in #modzilla-chat on the ZomBeatz Discord.
+        .
       </p>
-      <div className="row gap-sm" style={{ marginBottom: 12 }}>
-        <button className="btn" onClick={() => void openUrl(DISCORD)}>
-          Join the Discord
-        </button>
-      </div>
+      <DiscordCard />
       <div className="guide">
         {GUIDES.map((g) => (
           <section key={g.id} className={`panel guide-item${open === g.id ? " open" : ""}`}>

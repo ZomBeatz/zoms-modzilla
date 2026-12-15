@@ -695,3 +695,13 @@ html.deck ::-webkit-scrollbar { width: 12px; height: 12px; }
 .guide-item.open .guide-title::after { content: "–"; }
 .guide-body { padding: 4px 16px 14px; line-height: 1.55; }
 .guide-body li { margin-bottom: 4px; }
+
+/* The ZomBeatz Discord card (Settings › About, Help): Discord's own blurple for its mark and button. */
+.discord-card { --discord: #5865f2; display: flex; gap: 14px; align-items: flex-start; margin-top: 14px; padding: 14px 16px; border-radius: var(--zb-radius); border: 1px solid color-mix(in srgb, var(--discord) 35%, var(--zb-border)); background: color-mix(in srgb, var(--discord) 8%, var(--zb-surface)); }
+.discord-card b { font-size: 15px; }
+.discord-card p { margin: 3px 0 10px; color: var(--zb-text-2); }
+.discord-mark { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--discord); color: #fff; }
+.discord-join { background: var(--discord); border-color: var(--discord); color: #fff; }
+.discord-join:hover { filter: brightness(1.08); }
+.discord-actions { align-items: center; }
+.guide + .discord-card, .lead + .discord-card { margin: 0 0 14px; }

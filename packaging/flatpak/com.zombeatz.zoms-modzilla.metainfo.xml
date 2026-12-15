@@ -20,8 +20,28 @@
     </ul>
   </description>
   <launchable type="desktop-id">com.zombeatz.zoms-modzilla.desktop</launchable>
-  <url type="homepage">https://github.com/ZomBeatz/zoms-modzilla</url>
+  <url type="homepage">https://zombeatzmedia.com/modzilla/</url>
+  <url type="help">https://docs.zombeatzmedia.com/modzilla/</url>
+  <url type="vcs-browser">https://github.com/ZomBeatz/zoms-modzilla</url>
   <url type="bugtracker">https://github.com/ZomBeatz/zoms-modzilla/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your games, found from Steam, Heroic and Lutris</caption>
+      <image>https://raw.githubusercontent.com/ZomBeatz/zombeatz-docs/d727f27b9b89c5de97a191a2b7ba889b5685cc29/site/public/img/modzilla/games.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The mod library</caption>
+      <image>https://raw.githubusercontent.com/ZomBeatz/zombeatz-docs/d727f27b9b89c5de97a191a2b7ba889b5685cc29/site/public/img/modzilla/library.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Profiles for each game</caption>
+      <image>https://raw.githubusercontent.com/ZomBeatz/zombeatz-docs/d727f27b9b89c5de97a191a2b7ba889b5685cc29/site/public/img/modzilla/profiles.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Steam Deck Game Mode with controller navigation</caption>
+      <image>https://raw.githubusercontent.com/ZomBeatz/zombeatz-docs/d727f27b9b89c5de97a191a2b7ba889b5685cc29/site/public/img/modzilla/deck-mode.png</image>
+    </screenshot>
+  </screenshots>
   <categories>
     <category>Game</category>
   </categories>

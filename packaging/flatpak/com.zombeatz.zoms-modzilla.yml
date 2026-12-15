@@ -4,7 +4,7 @@
 #   node-sources.json   (flatpak-node-generator npm ../../package-lock.json)
 id: com.zombeatz.zoms-modzilla
 runtime: org.gnome.Platform
-runtime-version: '48'
+runtime-version: '51'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
@@ -49,8 +49,8 @@ modules:
       - npm ci --offline
       - npm run tauri -- build --no-bundle
       - install -Dm755 src-tauri/target/release/zoms-modzilla /app/bin/zoms-modzilla
-      - install -Dm644 packaging/flatpak/com.zombeatz.zoms-modzilla.desktop /app/share/applications/com.zombeatz.zoms-modzilla.desktop
-      - install -Dm644 packaging/flatpak/com.zombeatz.zoms-modzilla.metainfo.xml /app/share/metainfo/com.zombeatz.zoms-modzilla.metainfo.xml
+      - install -Dm644 com.zombeatz.zoms-modzilla.desktop /app/share/applications/com.zombeatz.zoms-modzilla.desktop
+      - install -Dm644 com.zombeatz.zoms-modzilla.metainfo.xml /app/share/metainfo/com.zombeatz.zoms-modzilla.metainfo.xml
       - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/com.zombeatz.zoms-modzilla.png
       - install -Dm644 src-tauri/icons/256x256.png /app/share/icons/hicolor/256x256/apps/com.zombeatz.zoms-modzilla.png
       - install -Dm644 src-tauri/icons/512x512.png /app/share/icons/hicolor/512x512/apps/com.zombeatz.zoms-modzilla.png
@@ -58,5 +58,10 @@ modules:
       - type: git
         url: https://github.com/ZomBeatz/zoms-modzilla.git
         tag: v0.0.2
+        commit: 57b7cea4863e6b293666b1306d914d29f31ebc54
+      - type: file
+        path: com.zombeatz.zoms-modzilla.desktop
+      - type: file
+        path: com.zombeatz.zoms-modzilla.metainfo.xml
       - cargo-sources.json
       - node-sources.json

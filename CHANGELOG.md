@@ -1,5 +1,9 @@
 # Changelog
 
+## Next version
+
+- **Settings › About** and the **Help** page have **Join the Discord**: bugs, ideas and game requests go in #modzilla-feedback on the ZomBeatz Discord. **Report on GitHub** opens an issue with the version filled in.
+
 ## 0.0.2
 
 - **Send from your phone** takes download links and mod or collection addresses only, never your API key: its page isn't encrypted, which is fine for links that run out but not for a key that doesn't.

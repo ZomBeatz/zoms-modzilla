@@ -4,7 +4,7 @@ import { getDevice, readUi, saveUi } from "../deck";
 import { AddToSteam } from "./AddToSteam";
 import { showDeckSetup } from "../DeckSetup";
 import { AiSettings } from "./AiSettings";
-import { api, isDesktop, openUrl, pickFile, pickFolder, pickSave, type LinkStatus, type Settings, type SystemReport } from "../api";
+import { api, DISCORD, isDesktop, openUrl, pickFile, pickFolder, pickSave, type LinkStatus, type Settings, type SystemReport } from "../api";
 import type { Ctx } from "../App";
 import { bytes } from "../format";
 import { Confirm, DiskBar, Stepper } from "../ui";
@@ -151,6 +151,16 @@ function ApiKey({ overview, setOverview, toast }: Ctx) {
       )}
     </div>
   );
+}
+
+const EMAIL = "info@zombeatzmedia.com";
+
+/** A GitHub issue with the version and the kind of computer filled in (nothing personal). */
+async function reportOnGitHub(version: string) {
+  const d = await getDevice();
+  const where = d.deck ? "Steam Deck" : d.steamos ? "SteamOS" : "Linux";
+  const body = `Zom's Modzilla ${version} on ${where}${d.flatpak ? " (Flatpak)" : ""}\n\nThe game:\n\nWhat happened:\n\nWhat I expected:\n\nThe error message, word for word:\n`;
+  openUrl(`https://github.com/ZomBeatz/zoms-modzilla/issues/new?body=${encodeURIComponent(body)}`);
 }
 
 /** What this computer has, with the install command (for its distro) for anything missing. */
@@ -879,12 +889,25 @@ export function SettingsPage(ctx: Ctx) {
           <p style={{ margin: 0 }}>
             Zom's Modzilla {overview.version} by ZomBeatz Media. MIT license. Not made by or connected with Nexus Mods.
           </p>
-          <div className="row gap" style={{ marginTop: 10 }}>
+          <p className="muted small" style={{ margin: "8px 0 0" }}>
+            Found a bug, or want a game or feature? Tell us on Discord in #modzilla-feedback (or type /bug there), with the version above and, if you can, the log from Logs. Email works too:{" "}
+            <a href={`mailto:${EMAIL}`} onClick={(e) => (e.preventDefault(), openUrl(`mailto:${EMAIL}`))}>
+              {EMAIL}
+            </a>
+            .
+          </p>
+          <div className="row gap wrap" style={{ marginTop: 10 }}>
+            <button className="btn primary" onClick={() => openUrl(DISCORD)}>
+              Join the Discord
+            </button>
+            <button className="btn" onClick={() => openUrl(DISCORD)}>
+              Report a bug
+            </button>
+            <button className="btn" onClick={() => void reportOnGitHub(overview.version)}>
+              Report on GitHub
+            </button>
             <button className="btn" onClick={() => openUrl("https://docs.zombeatzmedia.com/modzilla/")}>
               Read the guide
-            </button>
-            <button className="btn" onClick={() => openUrl("https://github.com/ZomBeatz/Zoms-Modzilla/issues/new")}>
-              Send feedback
             </button>
           </div>
         </div>

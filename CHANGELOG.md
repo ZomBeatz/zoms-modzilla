@@ -2,14 +2,23 @@
 
 ## 0.0.3
 
-- **Settings › About** and the **Help** page have **Join the Discord**: bugs, ideas and game requests go in #modzilla-feedback on the ZomBeatz Discord. **Report on GitHub** opens an issue with the version filled in.
-- **Send from your phone** takes download links and mod or collection addresses only, never your API key: its page isn't encrypted, which is fine for links that run out but not for a key that doesn't.
-- A new icon: mods in layers inside the ZomBeatz headphones, the newest going in on top. The Steam artwork from **Add to Steam** has the new name and icon (it still said Zom's Nexus).
-- The browser demo has made-up loaders for each game, with the launch options they need.
+**Report bugs and ask for features on the ZomBeatz Discord.**
+
+- **Join the Discord:** Settings › About and the Help page have a card that opens the ZomBeatz Discord, where bugs, ideas and game requests go in #modzilla-feedback.
+- **Report on GitHub:** for people with a GitHub account, it opens an issue with the app version and the device already filled in.
+
+## 0.0.2
+
+**A new icon, and Send from your phone takes links only.**
+
+- **New icon:** mods in layers inside the ZomBeatz headphones, the newest going in on top.
+- **Add to Steam:** the Steam artwork has the new name and icon, where it still said Zom's Nexus.
+- **Send from your phone:** it takes download links and mod or collection addresses only, never your API key, because its page isn't encrypted.
+- **Demo:** the browser demo has made-up loaders for each game, with the launch options they need.
 
 ## 0.0.1
 
-The first public release: a free mod manager for Linux and the Steam Deck.
+**The first public release: a free mod manager for Linux and the Steam Deck.**
 
 **Downloads**
 - Nexus Mods downloads **one at a time**, **several at once** (1 to 8), or **Match my account** (several with Premium, one with a free account), with a speed limit, download hours, and a lower limit for some hours.

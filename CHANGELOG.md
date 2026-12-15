@@ -1,14 +1,11 @@
 # Changelog
 
-## Next version
+## 0.0.3
 
 - **Settings › About** and the **Help** page have **Join the Discord**: bugs, ideas and game requests go in #modzilla-feedback on the ZomBeatz Discord. **Report on GitHub** opens an issue with the version filled in.
-
-## 0.0.2
-
 - **Send from your phone** takes download links and mod or collection addresses only, never your API key: its page isn't encrypted, which is fine for links that run out but not for a key that doesn't.
 - A new icon: mods in layers inside the ZomBeatz headphones, the newest going in on top. The Steam artwork from **Add to Steam** has the new name and icon (it still said Zom's Nexus).
-- The browser demo has a made-up Unreal Engine game (for UE4SS) and made-up loaders for each game, with the launch options they need.
+- The browser demo has made-up loaders for each game, with the launch options they need.
 
 ## 0.0.1
 

@@ -25,6 +25,7 @@ import { SaveSnapshots } from "./SaveSnapshots";
 import { LOOT_GAMES, LootSort } from "./LootSort";
 import { Mo2Import } from "./Mo2Import";
 import { R2Import } from "./R2Import";
+import { problemCount } from "../problems";
 import { requestPlay } from "../SavesGate";
 import { TagChips, tagsIn, useTags } from "../tags";
 import { answer as halvingAnswer, halvingOf, roundMods, setHalving, start as startHalving, type Halving } from "../halving";
@@ -164,12 +165,6 @@ function AddMods({ profile, mods, onClose, onAdd }: { profile: Profile; mods: St
       )}
     </Dialog>
   );
-}
-
-/** Problems that stop mods working: missing plugin masters and missing requirements. (Mods
- * still downloading and other warnings aren't counted: they don't stop the game.) */
-export function problemCount(r: CheckReport) {
-  return r.plugins.length + (r.launchFix ? 1 : 0) + (r.loadersMissing?.length ?? 0) + (r.misplaced?.length ?? 0) + (r.gameLog && !r.gameLog.beforeChange ? r.gameLog.issues.length : 0) + (r.needs ?? []).filter((n) => ["notDownloaded", "notInProfile", "switchedOff"].includes(n.kind)).length;
 }
 
 const day = (t?: number | null) => (t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -949,20 +944,8 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
     api.orderProfiles(ids).then(setProfiles, (e) => toast((e as Error).message));
   };
 
-  const playGo = (p: Profile) => requestPlay(p.id, () => void run("play", () => api.play(p.id), (a) => `${appliedWords(a)}. Starting the game.`).then(() => load()));
-  // Problems that stop mods working ask first: Play anyway, or see them.
-  const [playAnyway, setPlayAnyway] = useState<{ p: Profile; n: number } | null>(null);
-  const playNow = (p: Profile) => {
-    const n = checks[p.id] ? problemCount(checks[p.id]) : 0;
-    if (n > 0) setPlayAnyway({ p, n });
-    else playGo(p);
-  };
-  const showProblems = () => {
-    const panel = document.querySelector<HTMLElement>(".check-panel");
-    if (!panel) return;
-    panel.scrollIntoView({ behavior: "smooth", block: "start" });
-    panel.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
-  };
+  // (The gate asks first when something would go wrong, problems from the check included.)
+  const playNow = (p: Profile) => requestPlay(p.id, () => void run("play", () => api.play(p.id), (a) => `${appliedWords(a)}. Starting the game.`).then(() => load()));
 
   /** What's on in Profile settings, for its one-line summary. */
   const settingsOn = open ? [!open.manualRequirements && "handles requirements", open.newDownloads && "takes new downloads", open.ownSaves && "own saves"].filter((x): x is string => !!x) : [];
@@ -1930,40 +1913,6 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
         />
       )}
       {adding && open && <AddMods profile={open} mods={mods} onClose={() => setAdding(false)} onAdd={(picked) => save({ ...open, mods: [...open.mods, ...picked.map((p) => ({ ...p, enabled: true }))] })} />}
-      {playAnyway && (
-        <Dialog
-          title="Play anyway?"
-          onClose={() => setPlayAnyway(null)}
-          foot={
-            <>
-              <button
-                className="btn"
-                onClick={() => {
-                  setPlayAnyway(null);
-                  if (playAnyway.p.id !== open?.id) setOpenId(playAnyway.p.id);
-                  setTimeout(showProblems, 50);
-                }}
-              >
-                Show problems
-              </button>
-              <button
-                className="btn primary"
-                onClick={() => {
-                  const p = playAnyway.p;
-                  setPlayAnyway(null);
-                  playGo(p);
-                }}
-              >
-                <Play size={15} /> Play anyway
-              </button>
-            </>
-          }
-        >
-          <p style={{ margin: 0 }}>
-            The check found {playAnyway.n === 1 ? "1 problem that will stop mods loading" : `${playAnyway.n} problems that will stop mods loading`} in “{playAnyway.p.name}”. The game still starts, but the mods they're about may not work.
-          </p>
-        </Dialog>
-      )}
       {deleting && (
         <Confirm
           title="Delete this profile?"

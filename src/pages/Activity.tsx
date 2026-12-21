@@ -60,7 +60,7 @@ export function Activity({ go, toast, libraryVersion, gameStates, game, games }:
   const [clearing, setClearing] = useState(false);
   const [show, setShow] = useState<"all" | "problems">("all");
   const [allProfiles, setProfiles] = useState<Profile[]>([]);
-  // Every game by default; the toggle narrows it to the game picked at the top.
+  // The game picked at the top; the toggle opens it up to every game.
   const [onlyGame, setOnlyGame] = useOnlyGame("activity");
   const narrow = !!game && onlyGame;
   const profiles = useMemo(() => (narrow ? allProfiles.filter((p) => p.game === game) : allProfiles), [allProfiles, narrow, game]);
@@ -181,6 +181,8 @@ export function Activity({ go, toast, libraryVersion, gameStates, game, games }:
   const resolvedCount = (events ?? []).filter(resolved).length;
   const shown = (events ?? []).filter((e) => (!narrow || !e.game || e.game === game) && (show === "all" || problems(e)) && (showResolved || !resolved(e)));
 
+  const elsewhere = narrow ? (events ?? []).filter((e) => e.game && e.game !== game && !resolved(e)).length : 0;
+
   return (
     <div className="page">
       <div className="page-head">
@@ -190,6 +192,14 @@ export function Activity({ go, toast, libraryVersion, gameStates, game, games }:
       <p className="muted" style={{ marginTop: -8 }}>
         What needs fixing in your profiles now, kept up to date as checks run, and below it what happened while you weren't looking. For troubleshooting, the detailed log is in Settings.
       </p>
+      {elsewhere > 0 && (
+        <p className="other-games muted small">
+          Showing only {games.find((g) => g.domain === game)?.name ?? game}. {plural(elsewhere, "more note")} for other games {elsewhere === 1 ? "is" : "are"} here too.{" "}
+          <button className="btn ghost sm" onClick={() => setOnlyGame(false)}>
+            Show all games
+          </button>
+        </p>
+      )}
 
       <div className="section-head">
         <h2>Needs attention</h2>

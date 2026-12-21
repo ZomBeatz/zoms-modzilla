@@ -146,7 +146,7 @@ export function Browse({ game: picked, games, overview, setOverview, openAdd, go
                 </button>
               ))}
             </div>
-            <span className="muted small grow">Nexus Mods' own lists. To search, use Search on Nexus Mods, then copy a mod's address into Add mod.</span>
+            <span className="muted small grow">Nexus Mods doesn't let apps search by name, so these are its own lists. To find a mod by name, press Search on Nexus Mods, then paste the mod's address into Add mod.</span>
             <label className="check" title="Browse waits for you to ask before loading a list, so your requests go to downloads. You can always look on the website instead, which costs nothing.">
               <input type="checkbox" checked={saver} onChange={(e) => void setSaver(e.target.checked)} /> Request saver
             </label>

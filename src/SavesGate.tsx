@@ -1,18 +1,20 @@
 // Before Play, from wherever it's pressed (the profile, the sidebar, the SMAPI panel), in order:
 // 1. the last run went wrong and nothing changed since: a mod crashed the game and is still on,
 //    or the game closed right after starting (any game, compared with the last run that went fine);
-// 2. Steam Cloud is on for a profile with its own saves (it copies the usual saves back in);
-// 3. which saves the game will use, the first time a profile is played and whenever its saves
+// 2. the profile's check found problems that stop mods working;
+// 3. Steam Cloud is on for a profile with its own saves (it copies the usual saves back in);
+// 4. which saves the game will use, the first time a profile is played and whenever its saves
 //    would switch (a profile with its own saves after the usual ones, or the other way).
 // Each step can be passed on; nothing here stops Play for good.
 
 import { useEffect, useRef, useState } from "react";
-import { CloudOff, DoorOpen, Save, Siren } from "lucide-react";
-import { api, playWithoutMods, type Game, type Job, type Profile, type StoredMod, type Trouble } from "./api";
+import { AlertTriangle, CloudOff, DoorOpen, Save, Siren } from "lucide-react";
+import { api, playWithoutMods, type CheckReport, type Game, type Job, type Profile, type StoredMod, type Trouble } from "./api";
 import { knownFacts, needersOf } from "./facts";
 import { unfixedCrash } from "./pages/SmapiPanel";
 import { changes } from "./pages/RunPanel";
-import { when } from "./format";
+import { plural, when } from "./format";
+import { accept, accepted, problemCount, problemLines } from "./problems";
 import { Dialog } from "./ui";
 
 const SEEN = "zoms-modzilla:saves-seen";
@@ -70,10 +72,11 @@ export function whyAsk(p: Profile, game: Game | undefined, profiles: Profile[], 
 type Step =
   | { kind: "crash"; name: string; modId: number }
   | { kind: "quick"; t: Trouble }
+  | { kind: "problems"; r: CheckReport }
   | { kind: "cloud" }
   | { kind: "saves"; why: "first" | "switch"; live?: Profile };
 
-export function SavesGate({ games, toast, jobs }: { games: Game[]; toast: (t: string) => void; jobs: Job[] }) {
+export function SavesGate({ games, toast, jobs, onShow }: { games: Game[]; toast: (t: string) => void; jobs: Job[]; onShow: (p: Profile) => void }) {
   const [pending, setPending] = useState<{ a: Ask; p: Profile; step: Step } | null>(null);
   const [own, setOwn] = useState(false);
   const [quiet, setQuiet] = useState(true);
@@ -104,19 +107,26 @@ export function SavesGate({ games, toast, jobs }: { games: Game[]; toast: (t: st
       const t = await api.lastRun(p2.id).catch(() => null);
       if (t && !t.changedSince) return setPending({ a, p: p2, step: { kind: "quick", t } });
     }
+    if (from <= 2) {
+      const r = (await api.profileChecks().catch(() => ({}) as Record<string, CheckReport>))[p2.id];
+      if (r && problemCount(r) > 0 && !accepted(p2.id, r)) {
+        setQuiet(false);
+        return setPending({ a, p: p2, step: { kind: "problems", r } });
+      }
+    }
     // The saves question mentions Steam Cloud itself; only say it on its own when that isn't asked.
-    if (from <= 2 && !why && p2.ownSaves && game?.steamCloud && !told().includes(p2.id)) {
+    if (from <= 3 && !why && p2.ownSaves && game?.steamCloud && !told().includes(p2.id)) {
       setQuiet(true);
       return setPending({ a, p: p2, step: { kind: "cloud" } });
     }
-    if (from <= 3 && why) {
+    if (from <= 4 && why) {
       setOwn(!!p2.ownSaves);
       setQuiet(why === "first");
       return setPending({ a, p: p2, step: { kind: "saves", why, live: all.find((x) => x.game === p2.game && x.name === game?.activeProfile) } });
     }
     a.play();
   };
-  const order: Step["kind"][] = ["crash", "quick", "cloud", "saves"];
+  const order: Step["kind"][] = ["crash", "quick", "problems", "cloud", "saves"];
   const next = (p?: Profile) => {
     if (!pending) return;
     const at = order.indexOf(pending.step.kind) + 1;
@@ -233,6 +243,57 @@ export function SavesGate({ games, toast, jobs }: { games: Game[]; toast: (t: st
             ) : (
               <p>It hasn't run fine with this profile yet. The profile's Find the problem mod switches half the mods off at a time to find which.</p>
             )}
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
+
+  if (step.kind === "problems") {
+    const lines = problemLines(step.r);
+    return (
+      <Dialog
+        title={`${plural(lines.length, "problem")} will stop mods working`}
+        onClose={close}
+        foot={
+          <>
+            <label className="check left">
+              <input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} /> Don't ask again about {lines.length === 1 ? "this one" : "these"}
+            </label>
+            <button className="btn" onClick={close}>
+              Cancel
+            </button>
+            <button
+              className="btn"
+              onClick={() => {
+                if (quiet) accept(p.id, step.r);
+                next();
+              }}
+            >
+              Play anyway
+            </button>
+            <button
+              className="btn primary"
+              onClick={() => {
+                close();
+                onShow(p);
+              }}
+            >
+              Show {lines.length === 1 ? "the problem" : "problems"}
+            </button>
+          </>
+        }
+      >
+        <div className="saves-gate">
+          <AlertTriangle size={20} color="var(--zb-warn)" />
+          <div className="grow">
+            <p style={{ marginTop: 0 }}>The last check of “{p.name}” ({when(step.r.at)}) found:</p>
+            <ul className="check-list">
+              {lines.slice(0, 4).map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+              {lines.length > 4 && <li className="muted">And {lines.length - 4} more.</li>}
+            </ul>
           </div>
         </div>
       </Dialog>

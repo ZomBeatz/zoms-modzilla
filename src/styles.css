@@ -757,3 +757,58 @@ html.deck ::-webkit-scrollbar { width: 12px; height: 12px; }
 :root[data-theme="dark"] .game-badge { background: color-mix(in srgb, var(--zb-ok) 40%, #000); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .game-badge { background: color-mix(in srgb, var(--zb-ok) 40%, #000); } }
 @media (max-width: 700px) { .setup.one .ellipsis { white-space: normal; } .setup.one .ellipsis .muted { display: none; } }
+
+/* The sidebar's page list (a row along the bottom on a phone, see below). */
+.nav-items { display: flex; flex-direction: column; gap: inherit; width: 100%; }
+.menu { max-height: calc(100vh - 16px); overflow-y: auto; }
+.card-head { flex-wrap: wrap; }
+.game-name { display: flex; align-items: center; gap: 4px; }
+.game-name .icon-btn { margin: -4px -6px -4px 0; flex-shrink: 0; }
+.game-info .row { row-gap: 4px; }
+.card-head h2 { min-width: 160px; }
+
+/* Settings: links to its sections. */
+.settings-layout { display: flex; gap: 28px; align-items: flex-start; }
+.settings-layout .settings { flex: 1; min-width: 0; }
+.settings-group { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 12px; }
+.section-links { position: sticky; top: 0; width: 170px; flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; }
+.section-links button { text-align: left; padding: 7px 10px; border-radius: var(--zb-radius-sm); color: var(--zb-text-2); }
+.section-links button:hover { background: var(--zb-surface-2); color: var(--zb-text); }
+.section-links button.active { background: var(--zb-accent-soft); color: var(--zb-accent); font-weight: 600; }
+html.deck .section-links button { min-height: 38px; }
+@media (max-width: 900px) {
+  .settings-layout { flex-direction: column; align-items: stretch; gap: 14px; }
+  .section-links { flex-direction: row; width: auto; overflow-x: auto; z-index: 5; background: var(--zb-bg); padding: 6px 2px; }
+  .section-links button { white-space: nowrap; }
+  .settings-group { scroll-margin-top: 60px; }
+}
+
+/* A phone: the game on top, the page, and the pages as labeled tabs along the bottom. */
+@media (max-width: 600px) {
+  .app { flex-direction: column; }
+  .sidebar { display: contents; }
+  .sidebar .brand, .sidebar .nav-gap { display: none; }
+  .sidebar .game-picker { order: 0; margin: 0; padding: 8px 12px; background: var(--zb-surface); border-bottom: 1px solid var(--zb-border); }
+  .sidebar .picker-btn { justify-content: flex-start; padding: 4px 8px; }
+  .sidebar .picker-btn .label { display: flex; }
+  .main { order: 1; min-height: 0; }
+  .nav-items { order: 2; flex-direction: row; flex-shrink: 0; gap: 0; overflow-x: auto; background: var(--zb-surface); border-top: 1px solid var(--zb-border); padding: 4px 4px max(4px, env(safe-area-inset-bottom)); }
+  .nav-items .nav-item { position: relative; flex: 1 0 auto; width: auto; flex-direction: column; gap: 3px; padding: 6px 4px; font-size: 10px; }
+  .nav-items .nav-item .label { display: block; }
+  .nav-items .nav-item .pill.label { position: absolute; top: 1px; left: calc(50% + 4px); margin: 0; padding: 0 5px; font-size: 10px; }
+  .page { padding: 16px 14px 32px; }
+  .setup { margin: 12px 14px 0; }
+  .mod-card .thumb { width: 60px; height: 44px; }
+  .card-head h2 { flex: 1 0 100%; }
+  .card-head .btn svg { display: none; }
+  .card-head { gap: 4px; }
+  .toolbar > .grow { flex: 1 0 100%; order: 1; }
+  .setting { flex-wrap: wrap; }
+  .setting .pill { white-space: normal; overflow-wrap: anywhere; }
+  .setting > .what:first-child { flex: 1 0 100%; }
+  .setting > input + .what { flex: 1 1 0; min-width: 0; }
+  .file-row { flex-wrap: wrap; }
+  .file-row .ellipsis { flex: 1 0 calc(100% - 30px); }
+  .toast { left: 12px; right: 12px; bottom: 74px; transform: none; border-radius: var(--zb-radius); }
+  .toast > :first-child { flex: 1; }
+}

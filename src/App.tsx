@@ -403,6 +403,7 @@ export default function App({ first }: { first: Overview }) {
             go("profiles", p.game);
           }}
         />
+        <div className="nav-items">
         {PAGES.map(({ id, label, icon: Icon }) => (
           <button key={id} className={`nav-item${page === id ? " active" : ""}`} onClick={() => go(id)} title={label}>
             <Icon size={16} />
@@ -411,6 +412,7 @@ export default function App({ first }: { first: Overview }) {
             {id === "activity" && unread > 0 && page !== "activity" && <span className="pill warn label">{unread}</span>}
           </button>
         ))}
+        </div>
         <div className="nav-gap" />
         <div className="side-foot">
           <GameStatus
@@ -500,7 +502,24 @@ export default function App({ first }: { first: Overview }) {
       <ContextMenu menu={menuState} onClose={closeMenu} />
       <Toast toast={toastMsg} onDone={() => setToast(null)} />
       <GonePrompt toast={toast} />
-      <SavesGate games={games} toast={toast} jobs={jobs} />
+      <SavesGate
+        games={games}
+        toast={toast}
+        jobs={jobs}
+        onShow={(p) => {
+          wantProfile(p.id);
+          go("profiles", p.game);
+          // Its check, once the page has it.
+          let tries = 0;
+          const look = () => {
+            const panel = document.querySelector<HTMLElement>(".check-panel");
+            if (!panel) return void (tries++ < 20 && setTimeout(look, 150));
+            panel.scrollIntoView({ behavior: "smooth", block: "start" });
+            panel.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+          };
+          setTimeout(look, 150);
+        }}
+      />
       <ToolOutput toast={toast} />
       {phone && <PhoneSend onClose={() => setPhone(false)} />}
       {finding && <Palette games={games} go={go} setGame={setGame} openAdd={() => setAdding("")} onClose={() => setFinding(false)} />}

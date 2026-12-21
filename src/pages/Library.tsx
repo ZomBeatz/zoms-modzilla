@@ -11,7 +11,7 @@ import { TagChips, TagDialog, tagsIn, useTags } from "../tags";
 import type { Ctx } from "../App";
 import { bytes, plural, when } from "../format";
 import { factKey, isAdult, isGone, useFacts } from "../facts";
-import { Confirm, Dialog, tidy } from "../ui";
+import { Confirm, Dialog, MoreButton, tidy } from "../ui";
 
 /** Which game a mod from your own files is for, when no game is picked. */
 function ImportFor({ games, onPick, onClose }: { games: Game[]; onPick: (g: string) => void; onClose: () => void }) {
@@ -204,6 +204,25 @@ export function Library({ toast, libraryVersion, openAdd, overview, game: picked
     setBusy(null);
   };
 
+  /** Everything a mod's card can do: its right-click menu and its ⋯ button. */
+  const cardMenu = (m: StoredMod) => {
+    const newest = [...m.files].sort((a, b) => b.downloadedAt - a.downloadedAt)[0];
+    const packed = m.files.find((f) => !f.unpacked && f.archive);
+    return tidy([
+      newest && { label: "Add to profile…", icon: <Layers size={14} />, run: () => setProfiling({ mod: m, file: newest }) },
+      packed && { label: "Unpack", icon: <PackageOpen size={14} />, run: () => void unpack(m, packed) },
+      !packed && { label: "Look inside…", icon: <FileSearch size={14} />, run: () => setViewing(m) },
+      nexusMod(m) && signedIn && { label: marks?.endorsed.has(`${m.game}:${m.modId}`) ? "Take endorsement back" : "Endorse", icon: <ThumbsUp size={14} />, run: () => mark("endorsed", m, !marks?.endorsed.has(`${m.game}:${m.modId}`)) },
+      nexusMod(m) && signedIn && { label: marks?.tracked.has(`${m.game}:${m.modId}`) ? "Stop tracking" : "Track on Nexus Mods", icon: <Bookmark size={14} />, run: () => mark("tracked", m, !marks?.tracked.has(`${m.game}:${m.modId}`)) },
+      { label: notes[`${m.game}:${m.modId}`] ? "Change note…" : "Add a note…", icon: <StickyNote size={14} />, run: () => setNoting(m) },
+      { label: "Tags…", icon: <Tag size={14} />, run: () => setTagging(m) },
+      { label: "Open folder", icon: <FolderOpen size={14} />, run: () => void act(api.openFolder({ game: m.game, modId: m.modId })) },
+      !m.local && { label: "Open on Nexus Mods", icon: <ExternalLink size={14} />, run: () => void act(openUrl(modUrl(m.game, m.modId))) },
+      "sep",
+      { label: "Delete mod…", icon: <Trash2 size={14} />, danger: true, run: () => setDeleting({ mod: m }) },
+    ]);
+  };
+
   return (
     <div className="page">
       <div className="page-head">
@@ -336,30 +355,11 @@ export function Library({ toast, libraryVersion, openAdd, overview, game: picked
             <div
               key={`${m.game}-${m.modId}`}
               className="panel mod-card"
-              onContextMenu={(e) => {
-                const newest = [...m.files].sort((a, b) => b.downloadedAt - a.downloadedAt)[0];
-                const packed = m.files.find((f) => !f.unpacked && f.archive);
-                menu(
-                  e,
-                  tidy([
-                    newest && { label: "Add to profile…", icon: <Layers size={14} />, run: () => setProfiling({ mod: m, file: newest }) },
-                    packed && { label: "Unpack", icon: <PackageOpen size={14} />, run: () => void unpack(m, packed) },
-                    !packed && { label: "Look inside…", icon: <FileSearch size={14} />, run: () => setViewing(m) },
-                    nexusMod(m) && signedIn && { label: marks?.endorsed.has(`${m.game}:${m.modId}`) ? "Take endorsement back" : "Endorse", icon: <ThumbsUp size={14} />, run: () => mark("endorsed", m, !marks?.endorsed.has(`${m.game}:${m.modId}`)) },
-                    nexusMod(m) && signedIn && { label: marks?.tracked.has(`${m.game}:${m.modId}`) ? "Stop tracking" : "Track on Nexus Mods", icon: <Bookmark size={14} />, run: () => mark("tracked", m, !marks?.tracked.has(`${m.game}:${m.modId}`)) },
-                    { label: notes[`${m.game}:${m.modId}`] ? "Change note…" : "Add a note…", icon: <StickyNote size={14} />, run: () => setNoting(m) },
-                    { label: "Tags…", icon: <Tag size={14} />, run: () => setTagging(m) },
-                    { label: "Open folder", icon: <FolderOpen size={14} />, run: () => void act(api.openFolder({ game: m.game, modId: m.modId })) },
-                    !m.local && { label: "Open on Nexus Mods", icon: <ExternalLink size={14} />, run: () => void act(openUrl(modUrl(m.game, m.modId))) },
-                    "sep",
-                    { label: "Delete mod…", icon: <Trash2 size={14} />, danger: true, run: () => setDeleting({ mod: m }) },
-                  ]),
-                );
-              }}
+              onContextMenu={(e) => menu(e, cardMenu(m))}
             >
               <div className="thumb">{m.pictureUrl ? <img className={`thumb${blur && adultMod(m) ? " blurred" : ""}`} src={m.pictureUrl} alt="" loading="lazy" /> : <Cover domain={m.game} name={m.game} />}</div>
               <div className="grow">
-                <div className="row gap">
+                <div className="row gap card-head">
                   <h2 className="h3 grow">
                     {m.local ? (
                       m.name
@@ -376,11 +376,7 @@ export function Library({ toast, libraryVersion, openAdd, overview, game: picked
                     </button>
                   ) : m.local ? (
                     <span className="pill" title="Added from a file on this computer">Your file</span>
-                  ) : (
-                    <button className="icon-btn" title="Open on Nexus Mods" aria-label="Open on Nexus Mods" onClick={() => act(openUrl(modUrl(m.game, m.modId)))}>
-                      <ExternalLink size={15} />
-                    </button>
-                  )}
+                  ) : null}
                   {nexusMod(m) && signedIn && marks && (
                     <button
                       className={`icon-btn${marks.endorsed.has(`${m.game}:${m.modId}`) ? " on" : ""}`}
@@ -393,19 +389,14 @@ export function Library({ toast, libraryVersion, openAdd, overview, game: picked
                     </button>
                   )}
                   {m.files.some((f) => f.unpacked || f.installed) && (
-                    <button className="icon-btn" title="Look inside: its files, pictures and readmes" aria-label="Look inside" onClick={() => setViewing(m)}>
-                      <FileSearch size={15} />
+                    <button className="btn sm ghost" title="Its files, pictures and readmes" onClick={() => setViewing(m)}>
+                      <FileSearch size={14} /> Look inside
                     </button>
                   )}
-                  <button className="icon-btn" title="Tags" aria-label="Tags" onClick={() => setTagging(m)}>
-                    <Tag size={15} />
+                  <button className="btn sm ghost" onClick={() => act(api.openFolder({ game: m.game, modId: m.modId }))}>
+                    <FolderOpen size={14} /> Open folder
                   </button>
-                  <button className="icon-btn" title="Open folder" aria-label="Open folder" onClick={() => act(api.openFolder({ game: m.game, modId: m.modId }))}>
-                    <FolderOpen size={15} />
-                  </button>
-                  <button className="icon-btn danger" title="Delete mod" aria-label="Delete mod" onClick={() => setDeleting({ mod: m })}>
-                    <Trash2 size={15} />
-                  </button>
+                  <MoreButton menu={menu} items={() => cardMenu(m)} label={`More for ${m.name}`} />
                 </div>
                 <div className="meta">
                   {!used.mods.has(`${m.game}:${m.modId}`) && (

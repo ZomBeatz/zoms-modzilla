@@ -310,6 +310,8 @@ export const demoPremium = typeof location === "undefined" || !new URLSearchPara
 const running = (j: Job) => j.status === "starting" || j.status === "downloading" || j.status === "storing";
 
 function tick() {
+  // Signed out: nothing starts until there is a key again.
+  if (!hasKey) return;
   const slots = settings.mode === "sequential" || (settings.mode === "auto" && !demoPremium) ? 1 : settings.maxConcurrent;
   let active = jobs.filter(running).length;
   for (const j of jobs) {
@@ -546,6 +548,11 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
       return overview();
     case "forget_api_key":
       hasKey = false;
+      for (const j of jobs)
+        if (running(j)) {
+          Object.assign(j, { status: "queued", speed: 0 });
+          emit("queue:job", { ...j });
+        }
       return overview();
     case "lookup_mod": {
       const c = lookup(String(a.address));
@@ -1001,7 +1008,7 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
       return r;
     }
     case "app_update":
-      return { release: null, flatpak: false, version: "0.0.3" };
+      return { release: null, flatpak: false, version: "0.0.4" };
     case "loot_sort":
       return { now: ["Pine Forest.esp", "Frostrim Patch.esp", "Quiet Footsteps.esp"], sorted: { order: ["Frostrim Patch.esp", "Pine Forest.esp", "Quiet Footsteps.esp"], changed: true, unknown: 1, notes: [{ plugin: "Frostrim Patch.esp", kind: "warn", text: "Needs cleaning: 12 identical-to-master records. Clean it with FrostEdit (Quick Auto Clean)." }, { plugin: "Quiet Footsteps.esp", kind: "say", text: "Use the patch for Pine Forest too." }] } };
     case "loot_apply":

@@ -17,7 +17,7 @@
   <a href="https://zombeatzmedia.com/modzilla/"><img alt="Website: zombeatzmedia.com" src="https://img.shields.io/badge/Website-zombeatzmedia.com-ec6a3f?style=for-the-badge&logo=googlechrome&logoColor=white"></a>
   <a href="https://docs.zombeatzmedia.com/modzilla/"><img alt="Read the guide" src="https://img.shields.io/badge/Read_the-Guide-5b6375?style=for-the-badge&logo=readthedocs&logoColor=white"></a>
   <a href="https://zombeatz.github.io/zoms-modzilla/"><img alt="Try the online demo" src="https://img.shields.io/badge/Try_it-Online_demo-22c55e?style=for-the-badge&logo=googlechrome&logoColor=white"></a>
-  <a href="https://discord.gg/7gpsQyM7T7"><img alt="Join the Discord" src="https://img.shields.io/discord/1582280083597426752?label=Discord&logo=discord&logoColor=white&color=5865F2&style=for-the-badge"></a>
+  <a href="https://discord.zombeatzmedia.com"><img alt="Join the Discord" src="https://img.shields.io/discord/1582280083597426752?label=Discord&logo=discord&logoColor=white&color=5865F2&style=for-the-badge"></a>
   <a href="packaging/decky"><img alt="Decky Loader plugin" src="https://img.shields.io/badge/Decky-Plugin-8b5cf6?style=for-the-badge&logo=steam&logoColor=white"></a>
 </p>
 
@@ -206,6 +206,6 @@ Flathub: `packaging/flatpak/` has the manifest, desktop file and metainfo, and h
 
 ## Contact
 
-Bugs, ideas and game requests: **#modzilla-feedback** on the [ZomBeatz Discord](https://discord.gg/7gpsQyM7T7) (or type `/bug` there). Include your device, the game, the Modzilla version (Settings › About), what happened, and the log from Settings › Logs if you can. You can also [open an issue](https://github.com/ZomBeatz/zoms-modzilla/issues) on GitHub.
+Bugs, ideas and game requests: **#modzilla-feedback** on the [ZomBeatz Discord](https://discord.zombeatzmedia.com) (or type `/bug` there). Include your device, the game, the Modzilla version (Settings › About), what happened, and the log from Settings › Logs if you can. You can also [open an issue](https://github.com/ZomBeatz/zoms-modzilla/issues) on GitHub.
 
 Made by **ZomBeatz Media** · [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com)

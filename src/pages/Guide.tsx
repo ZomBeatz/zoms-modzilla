@@ -99,7 +99,7 @@ export const GUIDES: { id: string; title: string; body: (go: Ctx["go"]) => React
     body: (go) => (
       <>
         <p>
-          Steam starts the game's launcher, never the script extender. On the Games page, open the game's <b>Game tools</b> (the wrench) and switch on <b>Steam's Play starts SKSE</b>. Putting a profile in then puts the extender's loader where the launcher was; the launcher is kept aside and comes back with Take mods out.
+          Steam starts the game's launcher, never the script extender. On the Games page, open the game's <b>⋯</b> menu, choose <b>Game tools…</b> and switch on <b>Steam's Play starts SKSE</b>. Putting a profile in then puts the extender's loader where the launcher was; the launcher is kept aside and comes back with Take mods out.
         </p>
         <button className="btn sm" onClick={() => go("games")}>
           Open Games

@@ -2,7 +2,7 @@
 
 import { bytes } from "./format";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { MoreHorizontal, X } from "lucide-react";
 import type { Status } from "./api";
 
 export function Dialog({ title, onClose, children, foot, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; foot?: ReactNode; wide?: boolean }) {
@@ -250,12 +250,12 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState | null; onClose
     window.addEventListener("mousedown", away);
     window.addEventListener("keydown", key);
     window.addEventListener("resize", onClose);
-    window.addEventListener("wheel", onClose, { passive: true });
+    window.addEventListener("wheel", away, { passive: true });
     return () => {
       window.removeEventListener("mousedown", away);
       window.removeEventListener("keydown", key);
       window.removeEventListener("resize", onClose);
-      window.removeEventListener("wheel", onClose);
+      window.removeEventListener("wheel", away);
     };
   }, [menu, onClose]);
   if (!menu) return null;
@@ -280,6 +280,24 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState | null; onClose
         ),
       )}
     </div>
+  );
+}
+
+/** The ⋯ button on a card: everything else it can do, in words, in a menu under the button. */
+export function MoreButton({ menu, items, label }: { menu: (e: React.MouseEvent, items: MenuEntry[]) => void; items: () => MenuEntry[]; label: string }) {
+  return (
+    <button
+      className="icon-btn"
+      aria-haspopup="menu"
+      aria-label={label}
+      title="More"
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        menu({ preventDefault() {}, stopPropagation() {}, clientX: r.right - 260, clientY: r.bottom + 4 } as unknown as React.MouseEvent, items());
+      }}
+    >
+      <MoreHorizontal size={16} />
+    </button>
   );
 }
 

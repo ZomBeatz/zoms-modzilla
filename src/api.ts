@@ -849,7 +849,7 @@ export const api = {
 
 /** Open a web page in the person's browser. */
 /** The ZomBeatz Discord (a permanent invite): bugs, ideas and game requests go in #modzilla-feedback. */
-export const DISCORD = "https://discord.gg/7gpsQyM7T7";
+export const DISCORD = "https://discord.zombeatzmedia.com";
 
 export async function openUrl(url: string) {
   if (!isDesktop) {

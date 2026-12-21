@@ -61,6 +61,11 @@
     <mediatype>x-scheme-handler/nxm</mediatype>
   </provides>
   <releases>
+    <release version="0.0.4" date="2026-12-20">
+      <description>
+        <p>A tidier Profiles page, Downloads that fit a Steam Deck, Play warns before mods fail, and easier to see and read.</p>
+      </description>
+    </release>
     <release version="0.0.3" date="2026-12-15">
       <description>
         <p>A new icon; Join the Discord in Settings and Help; Send from your phone takes links only.</p>

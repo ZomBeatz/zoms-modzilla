@@ -10,7 +10,7 @@ import { Cover } from "../art";
 import { bytes, plural } from "../format";
 import { SteamFolders } from "./SteamFolders";
 import { AddGame } from "./AddGame";
-import { Dialog } from "../ui";
+import { Dialog, MoreButton, tidy } from "../ui";
 
 /** Add a game, or change where an existing one is and where its mods go. Every folder can be
  * picked with Browse; the mod folder is kept relative to the install folder. */
@@ -148,7 +148,7 @@ export function sameDriveFolder(gamePath: string): string | null {
   return parent ? `${parent}/Zom's Modzilla mods` : null;
 }
 
-export function Games({ toast, go, libraryVersion, reloadGames, gameStates, openAdd }: Ctx) {
+export function Games({ toast, go, libraryVersion, reloadGames, gameStates, openAdd, menu }: Ctx) {
   const [games, setGames] = useState<Game[] | null>(null);
   const [mods, setMods] = useState<StoredMod[]>([]);
   const [editing, setEditing] = useState<{ game?: Game; focus?: boolean } | null>(null);
@@ -169,6 +169,19 @@ export function Games({ toast, go, libraryVersion, reloadGames, gameStates, open
       (e) => toast((e as Error).message),
     );
   const count = (d: string) => mods.filter((m) => m.game === d).length;
+
+  /** Everything else a game's card can do: its ⋯ button and its right-click menu. */
+  const gameMenu = (g: Game) =>
+    tidy([
+      count(g.domain) > 0 && { label: "Show its mods", icon: <Package size={14} />, run: () => go("library", g.domain) },
+      { label: "Browse mods", icon: <Compass size={14} />, run: () => go("browse", g.domain) },
+      "sep",
+      { label: "Game tools…", icon: <Wrench size={14} />, run: () => setTooling(g) },
+      { label: "Folders and start command…", icon: <Pencil size={14} />, run: () => setEditing({ game: g }) },
+      !!g.path && { label: "Open install folder", icon: <FolderOpen size={14} />, run: () => act(api.openFolder({ game: g.domain, install: true })) },
+      "sep",
+      g.source === "added" && { label: "Take off the list", icon: <Trash2 size={14} />, danger: true, run: () => act(api.removeGame(g.domain)) },
+    ]);
 
   return (
     <div className="page">
@@ -193,7 +206,7 @@ export function Games({ toast, go, libraryVersion, reloadGames, gameStates, open
       ) : (
         <div className="game-grid">
           {games.map((g) => (
-            <div key={g.domain} className="game-card">
+            <div key={g.domain} className="game-card" onContextMenu={(e) => menu(e, gameMenu(g))}>
               <button className="game-art" onClick={() => go("library", g.domain)} title={`Pick ${g.name} and show its mods`}>
                 <Cover domain={g.domain} name={g.name} />
                 {g.activeProfile && (
@@ -203,8 +216,11 @@ export function Games({ toast, go, libraryVersion, reloadGames, gameStates, open
                 )}
               </button>
               <div className="game-info">
-                <div className="name ellipsis" title={g.name}>
-                  {g.name}
+                <div className="game-name">
+                  <div className="name ellipsis grow" title={g.name}>
+                    {g.name}
+                  </div>
+                  <MoreButton menu={menu} items={() => gameMenu(g)} label={`More for ${g.name}`} />
                 </div>
                 <div className="sub">
                   {g.source === "steam" ? (g.protonPrefix ? `Steam, ${g.proton ?? "Proton"}` : "Steam") : g.source === "heroic" ? `Heroic${g.proton ? `, ${g.proton}` : ""}` : g.source === "lutris" ? `Lutris${g.proton ? `, ${g.proton}` : ""}` : "Added by you"} · {count(g.domain) ? plural(count(g.domain), "mod") : "no mods yet"}
@@ -246,34 +262,9 @@ export function Games({ toast, go, libraryVersion, reloadGames, gameStates, open
                       Without mods
                     </button>
                   )}
-                  <span className="grow" />
-                  <button className="icon-btn" title="Browse mods" aria-label="Browse mods" onClick={() => go("browse", g.domain)}>
-                    <Compass size={15} />
+                  <button className="btn sm ghost" onClick={() => go("profiles", g.domain)}>
+                    <Layers size={14} /> Profiles
                   </button>
-                  <button className="icon-btn" title="Profiles" aria-label="Profiles" onClick={() => go("profiles", g.domain)}>
-                    <Layers size={15} />
-                  </button>
-                  {count(g.domain) > 0 && (
-                    <button className="icon-btn" title="Its mods" aria-label="Its mods" onClick={() => go("library", g.domain)}>
-                      <Package size={15} />
-                    </button>
-                  )}
-                  {g.path && (
-                    <button className="icon-btn" title="Open install folder" aria-label="Open install folder" onClick={() => act(api.openFolder({ game: g.domain, install: true }))}>
-                      <FolderOpen size={15} />
-                    </button>
-                  )}
-                  <button className="icon-btn" title="Game tools: script extender, Proton prefix, modding tools, loaders" aria-label="Game tools" onClick={() => setTooling(g)}>
-                    <Wrench size={15} />
-                  </button>
-                  <button className="icon-btn" title="Folders and start command" aria-label="Edit game" onClick={() => setEditing({ game: g })}>
-                    <Pencil size={15} />
-                  </button>
-                  {g.source === "added" && (
-                    <button className="icon-btn danger" title="Take off the list" aria-label="Take off the list" onClick={() => act(api.removeGame(g.domain))}>
-                      <Trash2 size={15} />
-                    </button>
-                  )}
                 </div>
               </div>
             </div>

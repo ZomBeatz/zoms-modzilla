@@ -33,6 +33,46 @@ function setTheme(t: Theme) {
   else document.documentElement.dataset.theme = t;
 }
 
+const SECTIONS: [string, string][] = [
+  ["set-account", "Account"],
+  ["set-downloads", "Downloads"],
+  ["set-storage", "Storage"],
+  ["set-links", "Links and updates"],
+  ["set-ai", "AI help"],
+  ["set-deck", "Steam Deck"],
+  ["set-app", "The app"],
+  ["set-appearance", "Appearance"],
+  ["set-about", "About"],
+];
+
+/** Links to the page's sections: a column beside them, or a row on top when it's narrow. The
+ * one being read is marked. */
+function SectionLinks({ sections }: { sections: [string, string][] }) {
+  const [at, setAt] = useState(sections[0][0]);
+  useEffect(() => {
+    const page = document.querySelector(".settings")?.closest(".page");
+    if (!page) return;
+    const look = () => {
+      const top = page.getBoundingClientRect().top + 120;
+      const end = page.scrollTop + page.clientHeight >= page.scrollHeight - 4;
+      const passed = sections.filter(([id]) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) <= top);
+      setAt((end ? sections[sections.length - 1] : (passed[passed.length - 1] ?? sections[0]))[0]);
+    };
+    look();
+    page.addEventListener("scroll", look, { passive: true });
+    return () => page.removeEventListener("scroll", look);
+  }, [sections]);
+  return (
+    <nav className="section-links" aria-label="Settings sections">
+      {sections.map(([id, label]) => (
+        <button key={id} className={at === id ? "active" : ""} aria-current={at === id ? "true" : undefined} onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 function ApiKey({ overview, setOverview, toast }: Ctx) {
   const [key, setKey] = useState("");
   const [show, setShow] = useState(false);
@@ -601,9 +641,14 @@ export function SettingsPage(ctx: Ctx) {
       <div className="page-head">
         <h1>Settings</h1>
       </div>
+      <div className="settings-layout">
+      <SectionLinks sections={SECTIONS} />
       <div className="settings">
+        <section id="set-account" className="settings-group" aria-label="Account">
         <ApiKey {...ctx} />
+        </section>
 
+        <section id="set-downloads" className="settings-group" aria-label="Downloads">
         <div className="panel">
           <h2 className="h3">Downloads</h2>
           <div className="setting">
@@ -709,6 +754,9 @@ export function SettingsPage(ctx: Ctx) {
           {toggle("Check downloads", "After each download, make sure the file matches Nexus Mods' copy (catches damaged or changed files). One request per file.", "verifyDownloads")}
         </div>
 
+        </section>
+
+        <section id="set-storage" className="settings-group" aria-label="Storage">
         <div className="panel">
           <h2 className="h3">Storage</h2>
           <div className="setting">
@@ -764,6 +812,9 @@ export function SettingsPage(ctx: Ctx) {
           </div>
         )}
 
+        </section>
+
+        <section id="set-links" className="settings-group" aria-label="Links and updates">
         <Links {...ctx} />
 
         <ThisComputer {...ctx} />
@@ -785,10 +836,19 @@ export function SettingsPage(ctx: Ctx) {
 
         {isDesktop && <BackupPanel {...ctx} />}
 
+        </section>
+
+        <section id="set-ai" className="settings-group" aria-label="AI help">
         <AiSettings toast={ctx.toast} />
 
+        </section>
+
+        <section id="set-deck" className="settings-group" aria-label="Steam Deck">
         <DeckHelp toast={ctx.toast} />
 
+        </section>
+
+        <section id="set-app" className="settings-group" aria-label="The app">
         {isDesktop && <LeavePanel toast={ctx.toast} />}
 
         <div className="panel">
@@ -833,6 +893,9 @@ export function SettingsPage(ctx: Ctx) {
           </div>
         )}
 
+        </section>
+
+        <section id="set-appearance" className="settings-group" aria-label="Appearance">
         <div className="panel">
           <h2 className="h3">Appearance</h2>
           <div className="setting">
@@ -882,6 +945,9 @@ export function SettingsPage(ctx: Ctx) {
           </div>
         </div>
 
+        </section>
+
+        <section id="set-about" className="settings-group" aria-label="About">
         <div className="panel">
           <h2 className="h3">About</h2>
           <p style={{ margin: 0 }}>
@@ -894,6 +960,8 @@ export function SettingsPage(ctx: Ctx) {
           </div>
           <DiscordCard version={overview.version} />
         </div>
+        </section>
+      </div>
       </div>
     </div>
   );

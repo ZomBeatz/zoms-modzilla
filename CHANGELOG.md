@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.5
+
+**Your mod list is on the first screen of a profile.**
+
+- **Profiles:** a profile's numbers fit on one line and its check starts as one summary line, so the mod list shows without scrolling.
+- **Show details** on the check opens every problem and warning, and Show problems (when Play asks first) opens it for you.
+- **Mod rows** no longer repeat the mod's name: a file named after its mod shows just its version, as in Downloads.
+- **Without an API key,** Downloads says that files wait until you add one, whichever way you download.
+- **Browse** no longer says that Nexus Mods can't be searched by name.
+- Fixed: the online demo offered "Try it as Premium" after you removed the key.
+
 ## 0.0.4
 
 **A tidier Profiles page, Downloads that fit a Steam Deck, and easier to see and read.**

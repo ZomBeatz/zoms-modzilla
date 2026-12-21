@@ -2,6 +2,11 @@
 //! most once a day, and only when the setting is on (it is at first). Installed from Flathub,
 //! Flathub does the updating, so the app doesn't ask. Nothing about you is sent: only the app's
 //! own name and version, as every request does.
+//!
+//! The AppImage can also put the new version in its own place, on a person's click: Tauri's
+//! updater downloads it from the release and checks its signature against the public key in
+//! `tauri.conf.json` first. Without that key (it isn't made yet, or a build of your own), and for
+//! the deb and rpm, the app only says there's a new version.
 
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path, time::Duration};
@@ -20,13 +25,26 @@ pub struct Release {
     pub app_image: Option<String>,
 }
 
+/// The AppImage this runs from, when it can be replaced by a newer one: there's a key to check the
+/// new one with, and the file and its folder can be written to.
+pub fn replaceable(app_image: Option<&Path>, pubkey: &str) -> bool {
+    let can_write = |p: &Path| std::ffi::CString::new(p.as_os_str().as_encoded_bytes()).is_ok_and(|c| unsafe { libc::access(c.as_ptr(), libc::W_OK) } == 0);
+    !pubkey.trim().is_empty() && app_image.is_some_and(|a| a.is_file() && can_write(a) && a.parent().is_some_and(can_write))
+}
+
+/// The updater's public key in `tauri.conf.json` ("" when there is none).
+pub fn pubkey(config: &tauri::Config) -> String {
+    config.plugins.0.get("updater").and_then(|u| u["pubkey"].as_str()).unwrap_or_default().to_string()
+}
+
 /// "v0.3.1" or "0.3.1" → [0, 3, 1].
 fn ver(v: &str) -> Vec<u64> {
     v.trim().trim_start_matches(['v', 'V']).split(['.', '-', '+']).take(3).map(|p| p.parse().unwrap_or(0)).collect()
 }
 
 pub fn newer(theirs: &str, ours: &str) -> bool {
-    ver(theirs) > ver(ours)
+    // A finished version is newer than its own betas (0.0.5 after 0.0.5-beta.1).
+    ver(theirs) > ver(ours) || (ver(theirs) == ver(ours) && ours.contains('-') && !theirs.contains('-'))
 }
 
 /// GitHub's answer for the newest release, read.
@@ -64,8 +82,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_an_app_image_with_a_key_replaces_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("Zoms-Modzilla.AppImage");
+        assert!(!replaceable(Some(&file), "key"), "it isn't there");
+        fs::write(&file, b"x").unwrap();
+        assert!(replaceable(Some(&file), "key"));
+        assert!(!replaceable(Some(&file), " "), "no key");
+        assert!(!replaceable(None, "key"), "deb, rpm");
+    }
+
+    #[test]
     fn compares_versions_and_reads_releases() {
         assert!(newer("v0.3.0", "0.2.9") && newer("1.0.0", "0.9.12") && !newer("0.2.0", "0.2.0") && !newer("v0.1.9", "0.2.0"));
+        assert!(newer("v0.3.0", "0.3.0-beta.1") && !newer("v0.3.0-beta.2", "0.3.0"));
         let v = serde_json::json!({ "tag_name": "v0.3.0", "html_url": "https://github.com/ZomBeatz/zoms-modzilla/releases/tag/v0.3.0", "body": "Notes", "draft": false, "prerelease": false,
             "assets": [{ "browser_download_url": "https://github.com/ZomBeatz/zoms-modzilla/releases/download/v0.3.0/Zoms-Modzilla_0.3.0_amd64.AppImage" }, { "browser_download_url": "https://evil.example/x.AppImage" }] });
         let r = from_github(&v).unwrap();

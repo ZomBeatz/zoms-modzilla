@@ -5,7 +5,7 @@ import { PadHints } from "./PadHints";
 import { DeckSetup } from "./DeckSetup";
 import { UpdateBanner } from "./UpdateBanner";
 import { Palette } from "./Palette";
-import { wantProfile } from "./nav";
+import { showProblems, wantProfile } from "./nav";
 import { ToolOutput } from "./pages/GameTools";
 import { Guide } from "./pages/Guide";
 import { PhoneSend } from "./PhoneSend";
@@ -466,7 +466,7 @@ export default function App({ first }: { first: Overview }) {
         {!isDesktop && (
           <div className="banner demo-banner">
             <b>Live demo.</b> Try anything. Changes are only kept in this browser tab, and downloads are pretend.{" "}
-            {overview.user?.isPremium ? <a href="?free">Try it as a free account</a> : <a href="?">Try it as Premium</a>}
+            {!new URLSearchParams(location.search).has("free") ? <a href="?free">Try it as a free account</a> : <a href="?">Try it as Premium</a>}
             {" · "}
             <a
               href="?"
@@ -508,6 +508,7 @@ export default function App({ first }: { first: Overview }) {
         jobs={jobs}
         onShow={(p) => {
           wantProfile(p.id);
+          showProblems(p.id);
           go("profiles", p.game);
           // Its check, once the page has it.
           let tries = 0;
@@ -515,7 +516,7 @@ export default function App({ first }: { first: Overview }) {
             const panel = document.querySelector<HTMLElement>(".check-panel");
             if (!panel) return void (tries++ < 20 && setTimeout(look, 150));
             panel.scrollIntoView({ behavior: "smooth", block: "start" });
-            panel.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+            panel.querySelector<HTMLElement>("[data-show-problems]")?.focus({ preventScroll: true });
           };
           setTimeout(look, 150);
         }}

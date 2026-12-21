@@ -828,7 +828,7 @@ export function SettingsPage(ctx: Ctx) {
               <input type="checkbox" checked={overview.settings.checkAppUpdates !== false} onChange={(e) => void save({ checkAppUpdates: e.target.checked })} />
               <span className="what">
                 <b>Tell me when a newer Zom's Modzilla is out</b>
-                <span>Asks GitHub once a day (only the app's name and version go with it). Installed from Flathub, Flathub updates it instead.</span>
+                <span>Asks GitHub once a day (only the app's name and version go with it). Nothing is installed until you press a button.</span>
               </span>
             </label>
           </div>

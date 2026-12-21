@@ -141,6 +141,8 @@ const COMMANDS: &[&str] = &[
     "loot_sort",
     "loot_apply",
     "app_update",
+    "app_update_install",
+    "app_restart",
     "remote_start",
     "remote_stop",
     "loader_offers",

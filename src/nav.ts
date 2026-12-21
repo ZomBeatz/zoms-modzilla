@@ -79,3 +79,22 @@ export function rememberRecent(p: RecentProfile) {
     /* no storage */
   }
 }
+
+/** The profile whose check should open its details (Show problems in Play's question). */
+let problemsOf: string | null = null;
+const problemWanters = new Set<() => void>();
+export const showProblems = (id: string) => {
+  problemsOf = id;
+  problemWanters.forEach((w) => w());
+};
+/** Hear, now or later, that this profile's problems should show. */
+export function onShowProblems(id: string, f: () => void) {
+  const look = () => {
+    if (problemsOf !== id) return;
+    problemsOf = null;
+    f();
+  };
+  look();
+  problemWanters.add(look);
+  return () => void problemWanters.delete(look);
+}

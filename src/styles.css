@@ -461,11 +461,10 @@ img.blurred { filter: blur(14px) saturate(0.6); transform: scale(1.08); }
 .activity-row .meta { margin-top: 4px; display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--zb-text-2); }
 .activity-icon { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--zb-surface-2); color: var(--zb-text-2); flex-shrink: 0; }
 .activity-icon.danger { color: var(--zb-danger); } .activity-icon.warn { color: var(--zb-warn); } .activity-icon.ok { color: var(--zb-ok); } .activity-icon.accent { color: var(--zb-accent); }
-/* Profile stats. */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
-.stat { padding: 10px 12px; }
-.stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
-.stat span { font-size: 12px; color: var(--zb-text-2); }
+/* A profile's numbers, on one line. */
+.stats { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0 0 12px; font-size: 13px; color: var(--zb-text-2); font-variant-numeric: tabular-nums; }
+.stats b { color: var(--zb-text); font-weight: 600; }
+.stats > span:not(:last-child)::after { content: "·"; margin: 0 8px; }
 .disk.space + .disk.space { margin-top: 6px; }
 
 /* Where a game is after Play (sidebar). */

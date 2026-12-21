@@ -146,6 +146,8 @@
     "allow-loot-sort",
     "allow-loot-apply",
     "allow-app-update",
+    "allow-app-update-install",
+    "allow-app-restart",
     "allow-remote-start",
     "allow-remote-stop",
     "allow-loader-offers",

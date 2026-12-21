@@ -194,6 +194,20 @@ npm run bundle    # .deb, .rpm and .AppImage in src-tauri/target/release/bundle
 
 Flathub: `packaging/flatpak/` has the manifest, desktop file and metainfo, and how to make the offline dependency lists Flathub needs. Other installs tell you when a new version is out (Settings › New versions).
 
+### Versions and releases
+
+`npm run set-version 0.0.5` writes the version in every file that has it; the checks fail when they don't agree. Pushing a `vX.Y.Z` tag tests and builds everything and makes a draft release, which goes public by itself once everything passed and its files are attached. With `AUTO_PUBLISH: "false"` at the top of `.github/workflows/build.yml`, it waits for you to press Publish instead. A tag like `v0.0.5-beta.1` makes a pre-release, which the app never offers.
+
+### In-app updates (AppImage)
+
+The AppImage can replace itself with a newer one (Update now), once the project has a signing key. Without one, the app only says that a new version is out. The deb and rpm always do that.
+
+1. On your own computer, run `npx tauri signer generate -w ~/.tauri/zoms-modzilla.key` and choose a password. Keep the key file and its password somewhere safe: without them, people have to download the next version by hand.
+2. On GitHub, under Settings › Secrets and variables › Actions, add `TAURI_SIGNING_PRIVATE_KEY` (what's in `zoms-modzilla.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+3. Put what's in `zoms-modzilla.key.pub` (the public half) in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+
+The next tagged release then has a `latest.json` and signature files. People need one version with the key in it before Update now appears.
+
 - `src-tauri/src/` - the app: download queue (`queue.rs`), library, putting mods into games (`deploy.rs`), the conflict check, Thunderstore, game tools, Steam Deck support
 - `src/` - the page (React and TypeScript), with `demo.ts` for the browser demo
 - `packaging/` - Flathub files and the Decky Loader plugin

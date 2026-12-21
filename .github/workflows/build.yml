@@ -1,13 +1,20 @@
 # Builds the Linux installers (.deb, .rpm, AppImage) on GitHub's machines.
 # Run it from the Actions tab ("Run workflow"), or push a tag like v0.0.1.
 # Every run keeps the files under the run's "Artifacts"; a tag also makes a draft release with
-# them and that version's changelog section as its notes. Check the draft, then publish it.
+# them and that version's changelog section as its notes, once every test and build passed.
+# AUTO_PUBLISH below says who publishes the draft.
 name: Desktop app
 
 on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+
+env:
+  # "false": the release waits as a draft until you press Publish.
+  # "true": it goes public by itself once every test and build passed and its files are attached.
+  # A version like 0.0.5-beta.1 becomes a pre-release: never "Latest", and the app never offers it.
+  AUTO_PUBLISH: "true"
 
 jobs:
   linux:
@@ -34,6 +41,30 @@ jobs:
           workspaces: "./src-tauri -> target"
 
       - run: npm ci
+
+      # A tag must match the version in every file, and have its changelog section.
+      - name: Version numbers
+        run: node scripts/set-version.mjs --check ${{ github.ref_type == 'tag' && '"$GITHUB_REF_NAME"' || '' }}
+
+      # The AppImage updates itself with files signed by the updater's key. Until there is one
+      # (the public half in tauri.conf.json, the private half in the repository's secrets),
+      # the app is built without them.
+      - name: Signing key for updates
+        id: updater
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          pub=$(node -p 'require("./src-tauri/tauri.conf.json").plugins.updater.pubkey')
+          if [ -n "$pub" ] && [ -n "$KEY" ]; then
+            echo "args=--config src-tauri/updater.conf.json" >> "$GITHUB_OUTPUT"
+          elif [ -n "$pub" ] && [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::tauri.conf.json has the updater's public key, but the TAURI_SIGNING_PRIVATE_KEY secret is missing, so this version couldn't be installed from inside the app."
+            exit 1
+          else
+            echo "::notice::Built without in-app update files (no signing key)."
+          fi
+
       - run: npm test
       - run: npm run build
       - name: Desktop app tests
@@ -59,13 +90,15 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: "--bundles deb,rpm,appimage"
+          args: --bundles deb,rpm,appimage ${{ steps.updater.outputs.args }}
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: "Zom's Modzilla ${{ github.ref_name }}"
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
 
       - uses: actions/upload-artifact@v6
         with:
@@ -75,3 +108,31 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
           if-no-files-found: error
+
+  # Makes the draft public, only when AUTO_PUBLISH is "true" and every job it needs passed.
+  publish:
+    needs: linux
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$AUTO_PUBLISH" != "true" ]; then
+            echo "::notice::$GITHUB_REF_NAME is ready as a draft. Publish it on the Releases page."
+            exit 0
+          fi
+          files=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
+          for kind in AppImage deb rpm; do
+            grep -q "\.$kind\$" <<< "$files" || { echo "::error::The draft has no .$kind file, so it stays a draft."; exit 1; }
+          done
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          fi

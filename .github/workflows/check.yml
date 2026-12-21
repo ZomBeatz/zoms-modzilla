@@ -27,6 +27,7 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
       - run: npm ci
+      - run: node scripts/set-version.mjs --check
       - run: npm test
       - run: npm run build
       - name: Desktop app tests

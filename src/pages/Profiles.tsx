@@ -5,10 +5,10 @@ import { NoteDialog } from "./NoteDialog";
 import { api, isDesktop, modUrl, openUrl, pickFile, pickSave, type Applied, type CheckReport, type Game, type PlayTime, type Profile, type StoredMod, type Update, on, playWithoutMods } from "../api";
 import type { Ctx } from "../App";
 import { Cover, Hero } from "../art";
-import { plural, when } from "../format";
+import { fileLine, plural, when } from "../format";
 import { autoFix, profileProgress } from "../progress";
 import { factKey, isAdult, isGone, needersOf, softNote, useFacts } from "../facts";
-import { onWantProfile, rememberProfile, rememberRecent, rememberedProfile, setTriedOff, takeWantedProfile, triedOff } from "../nav";
+import { onShowProblems, onWantProfile, rememberProfile, rememberRecent, rememberedProfile, setTriedOff, takeWantedProfile, triedOff } from "../nav";
 import { usePlayLabel } from "../GameStatus";
 import { bytes } from "../format";
 import { Confirm, Dialog, tidy } from "../ui";
@@ -183,10 +183,12 @@ function PlayButton({ state, disabled, putting, onPlay }: { state?: import("../a
 
 const hours = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(s >= 36000 ? 0 : 1)} h` : `${Math.max(1, Math.round(s / 60))} min`);
 
-/** A profile at a glance: what's in it, how big, and how much it's been played. */
-function ProfileStats({ profile, mods, facts, play, report }: { profile: Profile; mods: StoredMod[]; facts: Record<string, import("../api").ModFacts>; play?: PlayTime; report?: CheckReport }) {
+/** A profile at a glance, on one line: what's in it, how big, and how much it's been played.
+ *  Its problems are the check's own line, just below. */
+function ProfileStats({ profile, mods, facts, play }: { profile: Profile; mods: StoredMod[]; facts: Record<string, import("../api").ModFacts>; play?: PlayTime }) {
   const lib = (id: number) => mods.find((m) => m.game === profile.game && m.modId === id);
   const on = profile.mods.filter((m) => m.enabled);
+  const off = profile.mods.length - on.length;
   const size = on.reduce((n, m) => n + (lib(m.modId)?.files.find((f) => f.fileId === m.fileId)?.size ?? 0), 0);
   const adult = on.filter((m) => isAdult(facts, profile.game, m.modId, lib(m.modId)?.adult)).length;
   const cats = new Map<string, number>();
@@ -195,36 +197,27 @@ function ProfileStats({ profile, mods, facts, play, report }: { profile: Profile
     if (c) cats.set(c, (cats.get(c) ?? 0) + 1);
   }
   const top = [...cats].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const problems = report ? problemCount(report) : null;
   return (
-    <div className="stats">
-      <div className="panel stat" title={`${on.length} switched on, ${profile.mods.length - on.length} off`}>
-        <b>{on.length}</b>
-        <span>mods on{profile.mods.length > on.length ? ` · ${profile.mods.length - on.length} off` : ""}</span>
-      </div>
-      <div className="panel stat" title="The mods' downloaded files (switched on)">
-        <b>{bytes(size)}</b>
-        <span>of mod files</span>
-      </div>
-      <div className="panel stat" title={play?.lastPlayed ? `Last played ${when(play.lastPlayed)}` : "Counted when you start the game with Play, while it runs"}>
-        <b>{play?.seconds ? hours(play.seconds) : "—"}</b>
-        <span>{play?.sessions ? `played · ${play.sessions} ${play.sessions === 1 ? "time" : "times"}` : "not played from here yet"}</span>
-      </div>
-      <div className="panel stat" title={play?.lastPlayed ? new Date(play.lastPlayed * 1000).toLocaleString() : undefined}>
-        <b>{play?.lastPlayed ? when(play.lastPlayed) : "—"}</b>
-        <span>last played</span>
-      </div>
-      <div className="panel stat">
-        <b style={{ color: problems ? "var(--zb-danger)" : problems === 0 ? "var(--zb-ok)" : undefined }}>{problems === null ? "—" : problems === 0 ? "Ready" : problems}</b>
-        <span>{problems ? (problems === 1 ? "problem to fix" : "problems to fix") : problems === 0 ? "nothing to fix" : "not checked yet"}</span>
-      </div>
-      {(top.length > 0 || adult > 0) && (
-        <div className="panel stat" title={[...cats].map(([c, n]) => `${c}: ${n}`).join("\n")}>
-          <b className="ellipsis" style={{ fontSize: 14, paddingTop: 3 }}>{top.map(([c]) => c).join(", ") || "—"}</b>
-          <span>top categories{adult ? ` · ${adult} adult` : ""}</span>
-        </div>
-      )}
-    </div>
+    <p className="stats">
+      <span>
+        <b>{plural(on.length, "mod")}</b> on{off > 0 ? `, ${off} off` : ""}
+      </span>
+      <span title="The mods' downloaded files (switched on)">
+        <b>{bytes(size)}</b> of files
+      </span>
+      <span title={play?.lastPlayed ? `Last played ${new Date(play.lastPlayed * 1000).toLocaleString()}` : "Counted when you start the game with Play, while it runs"}>
+        {play?.seconds ? (
+          <>
+            Played <b>{hours(play.seconds)}</b>
+            {play.lastPlayed ? `, last ${when(play.lastPlayed)}` : ""}
+          </>
+        ) : (
+          "Not played from here yet"
+        )}
+      </span>
+      {top.length > 0 && <span title={[...cats].map(([c, n]) => `${c}: ${n}`).join("\n")}>{top.map(([c]) => c).join(", ")}</span>}
+      {adult > 0 && <span>{adult} adult</span>}
+    </p>
   );
 }
 
@@ -244,8 +237,9 @@ function CheckGroup({ tone, count, title, open, onToggle, children }: { tone: "e
   );
 }
 
-/** The conflict check as a summary card: a line per kind of problem, each opening to the details. */
-function CheckPanel({ report, gameName, gameDomain, onCopied, onSwitchOff, onUpdate, onApply, onTry, tried, onUndoTry, canTry, checking, fixable, onFix, onGet, onAdd, onSwitchOn, onGetAll }: { report: CheckReport; gameName: string; gameDomain: string; onCopied: () => void; onSwitchOff: (modId: number) => void; onUpdate: (modId: number, name: string) => Promise<string>; onApply: () => void; onTry: (modIds: number[]) => Promise<void>; tried: { names: string[]; at: number } | null; onUndoTry: () => void; canTry: (modId: number) => boolean; checking: boolean; fixable: number; onFix: () => void; onGet: (modId: number) => void; onAdd: (modId: number) => void; onSwitchOn: (modId: number) => void; onGetAll: (modIds: number[]) => void }) {
+/** The conflict check: one summary line, which opens to a line per kind of problem. It starts
+ *  closed, since Play asks first when there are problems; Show problems there opens it. */
+function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitchOff, onUpdate, onApply, onTry, tried, onUndoTry, canTry, checking, fixable, onFix, onGet, onAdd, onSwitchOn, onGetAll }: { profileId: string; report: CheckReport; gameName: string; gameDomain: string; onCopied: () => void; onSwitchOff: (modId: number) => void; onUpdate: (modId: number, name: string) => Promise<string>; onApply: () => void; onTry: (modIds: number[]) => Promise<void>; tried: { names: string[]; at: number } | null; onUndoTry: () => void; canTry: (modId: number) => boolean; checking: boolean; fixable: number; onFix: () => void; onGet: (modId: number) => void; onAdd: (modId: number) => void; onSwitchOn: (modId: number) => void; onGetAll: (modIds: number[]) => void }) {
   const ok = problemCount(report) === 0;
   const needs = report.needs ?? [];
   const compat = report.compat ?? [];
@@ -255,6 +249,8 @@ function CheckPanel({ report, gameName, gameDomain, onCopied, onSwitchOff, onUpd
   const warnCount = needs.filter((n) => !["notDownloaded", "notInProfile", "switchedOff"].includes(n.kind)).length + compat.length + (report.programs ?? []).length + report.missing.length + report.installers.length + oldLog + (report.gameLog?.assets?.length ?? 0);
   // Problems open by themselves when there are few; warnings and conflicts start closed.
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [shown, setShown] = useState(false);
+  useEffect(() => onShowProblems(profileId, () => setShown(true)), [profileId]);
   const isOpen = (k: string, byDefault: boolean) => open[k] ?? byDefault;
   const toggle = (k: string, byDefault: boolean) => setOpen((o) => ({ ...o, [k]: !(o[k] ?? byDefault) }));
   const missingReqs = needs.filter((n) => n.kind === "notDownloaded");
@@ -297,6 +293,8 @@ function CheckPanel({ report, gameName, gameDomain, onCopied, onSwitchOff, onUpd
           </li>
         ));
 
+  const hasMore = fixCount + warnCount + report.conflicts.length + report.loadOrder.length > 0 || !!report.outOfDate || !!report.gameLog?.crash;
+
   return (
     <div className="panel check-panel">
       <div className="check-head">
@@ -305,16 +303,24 @@ function CheckPanel({ report, gameName, gameDomain, onCopied, onSwitchOff, onUpd
           <b>{ok ? (warnCount ? "Ready to play, with warnings" : "Ready to play") : `${plural(fixCount, "problem")} to fix before playing`}</b>
           <div className="muted small">
             {[warnCount && plural(warnCount, "warning"), report.conflicts.length && `${plural(report.conflicts.length, "overlap")} between mods`].filter(Boolean).join(" · ") || "No conflicts: no two mods have the same file."}
+            {report.gameLog?.crash && !report.gameLog.beforeChange && ` · crashed ${when(report.gameLog.crash.at)}`}
+            {report.outOfDate && " · the game has an older version"}
             {" · "}
             {checking ? "checking again…" : `checked ${when(report.at)}`}
           </div>
         </div>
+        {hasMore && (
+          <button className="btn sm" data-show-problems aria-expanded={shown} onClick={() => setShown(!shown)}>
+            {shown ? <ChevronDown size={13} /> : <ChevronRight size={13} />} {shown ? "Hide details" : "Show details"}
+          </button>
+        )}
         {fixable > 0 && (
           <button className="btn sm primary" onClick={onFix} title="Switches on and adds requirements from your library, points mods at files you have, takes out doubles, and downloads missing requirements">
             <Wand2 size={13} /> Fix for me
           </button>
         )}
       </div>
+      {shown && hasMore && <>
       {report.outOfDate && (
         <div className="out-of-date">
           <RefreshCw size={15} />
@@ -635,6 +641,7 @@ function CheckPanel({ report, gameName, gameDomain, onCopied, onSwitchOff, onUpd
           </ol>
         </details>
       )}
+      </>}
     </div>
   );
 }
@@ -863,7 +870,6 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
     const said = [...f.done, queued ? `added ${plural(queued, "missing requirement")} to downloads` : ""].filter(Boolean);
     toast(said.length ? `${said.join("; ")}.`.replace(/^./, (c) => c.toUpperCase()) : "Nothing left that Zom's Modzilla can fix by itself. The rest needs a look.");
   };
-  const fileName = (mid: number, fid: number) => mods.find((m) => m.game === open?.game && m.modId === mid)?.files.find((f) => f.fileId === fid)?.name;
 
   // The conflict check runs by itself whenever a profile's mods or order change (and when one is
   // opened without a result yet). It only reads files on this computer, never Nexus Mods.
@@ -1410,7 +1416,7 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
                   </div>
                 </div>
               )}
-              <ProfileStats profile={open} mods={mods} facts={facts} play={play[open.id]} report={checks[open.id]} />
+              <ProfileStats profile={open} mods={mods} facts={facts} play={play[open.id]} />
               {(() => {
                 const pr = profileProgress(open, mods);
                 if (pr.have >= pr.total) return null;
@@ -1433,6 +1439,8 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
               })()}
               {checks[open.id] && (
                 <CheckPanel
+                  key={open.id}
+                  profileId={open.id}
                   report={checks[open.id]}
                   gameName={openGame?.name ?? open.game}
                   gameDomain={open.game}
@@ -1611,6 +1619,9 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
                         if (!fits(m) || !matches(m)) return null;
                         const name = modName(m.modId);
                         const f = facts[factKey(open.game, m.modId)];
+                        const file = mods.find((l) => l.game === open.game && l.modId === m.modId)?.files.find((x) => x.fileId === m.fileId);
+                        // A file named after its mod shows just its version, as in Downloads.
+                        const line = !name ? "Not downloaded yet" : file ? fileLine(file.name, name, file.version) : `File ${m.fileId} (not downloaded)`;
                         return (
                           <tr
                             key={`${m.modId}:${m.fileId}`}
@@ -1658,14 +1669,14 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
                             <td>
                               <div className="name">{name ?? `Mod ${m.modId}`}</div>
                               <div className="sub">
-                                {name ? fileName(m.modId, m.fileId) ?? `File ${m.fileId} (not downloaded)` : "Not downloaded yet"}
+                                {line}
                                 {isAdult(facts, open.game, m.modId, mods.find((l) => l.game === open.game && l.modId === m.modId)?.adult) && <span className="pill warn tiny-pill">Adult</span>}
                                 {isGone(f) && (
                                   <span className="pill warn tiny-pill" title="Nexus Mods doesn't show this mod any more">
                                     Gone from Nexus Mods
                                   </span>
                                 )}
-                                {f?.category && <span className="muted"> · {f.category}</span>}{" "}
+                                {f?.category && <span className="muted">{line ? " · " : ""}{f.category}</span>}{" "}
                                 <TagChips tags={tags[`${open.game}:${m.modId}`]} />
                                 {(() => {
                                   const lm = mods.find((l) => l.game === open.game && l.modId === m.modId);

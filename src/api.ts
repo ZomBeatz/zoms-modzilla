@@ -769,7 +769,10 @@ export const api = {
   openLogFolder: () => call<void>("log_open"),
   deleteProfile: (id: string) => call<void>("profile_delete", { id }),
   checkProfile: (id: string) => call<CheckReport>("profile_check", { id }),
-  appUpdate: () => call<{ release?: { version: string; url: string; notes: string; appImage?: string | null } | null; flatpak: boolean; version: string }>("app_update"),
+  appUpdate: () => call<{ release?: { version: string; url: string; notes: string; appImage?: string | null } | null; flatpak: boolean; version: string; canInstall: boolean }>("app_update"),
+  /** Puts the new version in this AppImage's place; "update:progress" says how far it is (0 to 100). */
+  appUpdateInstall: () => call<string>("app_update_install"),
+  appRestart: () => call<void>("app_restart"),
   lootSort: (id: string) => call<LootProposal>("loot_sort", { id }),
   lootApply: (id: string, order: string[] | null) => call<void>("loot_apply", { id, order }),
   snapshots: (game: string) => call<Snapshot[]>("snapshot_list", { game }),

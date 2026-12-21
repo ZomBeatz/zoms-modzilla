@@ -2912,15 +2912,70 @@ struct AppUpdate {
     /// Installed from Flathub: it updates the app.
     flatpak: bool,
     version: String,
+    /// This AppImage can put the new version in its own place (`app_update_install`).
+    can_install: bool,
+}
+
+/// The AppImage this runs from.
+fn app_image() -> Option<PathBuf> {
+    std::env::var_os("APPIMAGE").map(PathBuf::from)
 }
 
 /// Whether a newer Zom's Modzilla is out (asked at most once a day, when the setting is on).
 #[tauri::command]
-async fn app_update(app: State<'_, App>) -> Res<AppUpdate> {
+async fn app_update(handle: AppHandle, app: State<'_, App>) -> Res<AppUpdate> {
     let flatpak = host::in_flatpak();
     let on = app.settings.lock().unwrap().check_app_updates;
     let release = if flatpak || !on { None } else { release::check(app.nexus.http(), &app.cache_dir, nexus::APP_VERSION).await };
-    Ok(AppUpdate { release, flatpak, version: nexus::APP_VERSION.to_string() })
+    let can_install = !flatpak && release::replaceable(app_image().as_deref(), &release::pubkey(handle.config()));
+    Ok(AppUpdate { release, flatpak, version: nexus::APP_VERSION.to_string(), can_install })
+}
+
+/// Downloads the newest version, checks its signature, and puts it in this AppImage's place. The
+/// page hears how far it is through "update:progress" (0 to 100). It's used from the next start.
+#[tauri::command]
+async fn app_update_install(handle: AppHandle) -> Res<String> {
+    use tauri_plugin_updater::UpdaterExt;
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if host::in_flatpak() || !release::replaceable(app_image().as_deref(), &release::pubkey(handle.config())) {
+        return Err("This copy can't update itself. Download the new version from its page.".into());
+    }
+    if BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Err("The update is already downloading.".into());
+    }
+    let done = async {
+        let found = handle.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+        let update = found.ok_or("there's no newer version to install yet")?;
+        let (mut got, mut said, h) = (0u64, 101u64, handle.clone());
+        update
+            .download_and_install(
+                move |n, total| {
+                    got += n as u64;
+                    let pct = total.filter(|t| *t > 0).map_or(0, |t| (got * 100 / t).min(100));
+                    if pct != said {
+                        said = pct;
+                        let _ = h.emit("update:progress", pct);
+                    }
+                },
+                || {},
+            )
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok::<String, String>(update.version)
+    }
+    .await;
+    BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
+    match &done {
+        Ok(v) => log::info(&format!("Updated to {v}; it's used from the next start")),
+        Err(e) => log::info(&format!("Couldn't update: {e}")),
+    }
+    done.map_err(|e| format!("Couldn't update by itself ({e}). Your copy is unchanged. Try again later, or download the new version from its page."))
+}
+
+/// Starts the app again, for a new version to take over.
+#[tauri::command]
+async fn app_restart(handle: AppHandle) {
+    handle.request_restart();
 }
 
 /// What's in a Mod Organizer 2 folder: its profiles and how many mods.
@@ -3956,6 +4011,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             let config_dir = app.path().app_config_dir()?;
             let data_dir = app.path().app_data_dir()?;
@@ -4269,6 +4325,8 @@ pub fn run() {
             loot_sort,
             loot_apply,
             app_update,
+            app_update_install,
+            app_restart,
             remote_start,
             remote_stop,
             loader_offers,

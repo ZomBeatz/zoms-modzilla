@@ -37,10 +37,11 @@ function ModePanel({ overview, setOverview, toast }: Ctx) {
     }
   };
   const several = s.mode === "concurrent" || (s.mode === "auto" && premium);
-  const hint =
-    s.mode === "auto"
+  const hint = !overview.hasKey
+    ? "Not connected to Nexus Mods, so downloads wait. Add your API key in Settings to carry on."
+    : s.mode === "auto"
       ? !overview.user
-        ? "Not connected to Nexus Mods. Add your API key in Settings, and downloads follow your account: several at once with Premium, one at a time without."
+        ? "Checking your account. Downloads follow it: several at once with Premium, one at a time without."
         : premium
         ? `Your Premium account downloads up to ${plural(s.maxConcurrent, "file")} at once, at full speed.`
         : "Your free account downloads one file at a time: Nexus Mods slows free downloads down, so several at once would only share the same speed."

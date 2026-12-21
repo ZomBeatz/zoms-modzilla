@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bytes, eta, percent, plural } from "./format";
+import { bytes, eta, fileLine, percent, plural } from "./format";
 
 describe("format", () => {
   it("writes sizes with 3 significant digits and decimal units", () => {
@@ -21,5 +21,18 @@ describe("format", () => {
     expect(plural(3, "file")).toBe("3 files");
     expect(percent(50, 200)).toBe(25);
     expect(percent(5, 0)).toBe(0);
+  });
+});
+
+describe("fileLine", () => {
+  it("shows only the version when the file is named after the mod", () => {
+    expect(fileLine("Lanterns of the North", "Lanterns of the North", "1.2.0")).toBe("Version 1.2.0");
+    expect(fileLine("lanterns_of_the_north", "Lanterns of the North", "1.2.0")).toBe("Version 1.2.0");
+    expect(fileLine("Lanterns of the North 1.2.0", "Lanterns of the North", "1.2.0")).toBe("Version 1.2.0");
+    expect(fileLine("Lanterns of the North", "Lanterns of the North", "")).toBe("");
+  });
+  it("keeps a file name that says more", () => {
+    expect(fileLine("Lanterns - Dark Nights", "Lanterns of the North", "1.2.0")).toBe("Lanterns - Dark Nights · 1.2.0");
+    expect(fileLine("Main File", "Lanterns of the North", null)).toBe("Main File");
   });
 });

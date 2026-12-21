@@ -87,10 +87,26 @@ export function Setup({ overview, games, jobs, go, openAdd, toast, libraryVersio
     }
   };
   const next = steps.findIndex((s) => !s.done);
+  // One step left: one line with that step and its button, so it doesn't take a third of a
+  // Steam Deck's screen above every page.
+  if (left === 1 && !forced)
+    return (
+      <div className="panel setup one" role="region" aria-label="Getting started">
+        <Circle size={18} />
+        <div className="grow ellipsis" title={steps[next].text}>
+          <b>Getting started, last step:</b> {steps[next].title}
+          <span className="muted small"> · {steps[next].text}</span>
+        </div>
+        {steps[next].action}
+        <button className="icon-btn" aria-label="Hide getting started" title="Hide this (it's all in Settings too)" onClick={hide}>
+          <X size={16} />
+        </button>
+      </div>
+    );
   return (
     <div className="panel setup">
       <div className="row between">
-        <h3 style={{ margin: 0 }}>{left === 0 ? "Getting started · all done" : `Getting started · ${steps.length - left} of ${steps.length} done`}</h3>
+        <h2 className="h3" style={{ margin: 0 }}>{left === 0 ? "Getting started · all done" : `Getting started · ${steps.length - left} of ${steps.length} done`}</h2>
         <button className="icon-btn" aria-label="Hide getting started" title="Hide this (it's all in Settings too)" onClick={hide}>
           <X size={16} />
         </button>

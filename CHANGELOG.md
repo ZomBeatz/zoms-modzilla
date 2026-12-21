@@ -1,5 +1,19 @@
 # Changelog
 
+## Next version
+
+**A tidier Profiles page, Downloads that fit a Steam Deck, and easier to see and read.**
+
+- **Profiles:** Play, Check again and Add mods sit together at the top, the rest is in a More menu, and the profile's switches are in Profile settings, so the mod list starts higher up.
+- **Downloads on a Steam Deck:** in Deck mode, a narrow window or a phone, each file shows its game, progress and buttons underneath, so Pause and Cancel are never off the edge.
+- **Keyboard focus:** a solid outline shows where you are in every mode, not only in Deck mode, and the arrow keys move through menus.
+- **Easier to read:** grey, blue, amber, green and red text is darker in light mode, and the toast is dark in both modes, so its button stands out.
+- **Play asks first** when the check found problems that stop mods loading: Play anyway, or Show problems.
+- **Remove key asks first,** since getting the key back means copying it from Nexus Mods again.
+- **Clearer words:** "Put mods in game" is now "Put mods in without starting", and the sidebar says "Drive for mods and your game: 412 GB free" with numbers kept with their units.
+- **Downloads:** a file named after its mod shows just its version, and screen readers hear each progress bar's mod name.
+- **Getting started** shrinks to one line once only one step is left.
+
 ## 0.0.3
 
 **Report bugs and ask for features on the ZomBeatz Discord.**

@@ -38,6 +38,7 @@ function ApiKey({ overview, setOverview, toast }: Ctx) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [removing, setRemoving] = useState(false);
   const user = overview.user;
 
   // A shown key hides again after 30 seconds.
@@ -64,9 +65,9 @@ function ApiKey({ overview, setOverview, toast }: Ctx) {
 
   return (
     <div className="panel">
-      <h3>
+      <h2 className="h3">
         <KeyRound size={15} /> Nexus Mods account
-      </h3>
+      </h2>
       <p className="lead">Zom's Modzilla uses your personal API key to ask Nexus Mods about mods and to download them. The key stays on this computer, in a file only you can read.</p>
       {overview.hasKey && (
         <div className="account">
@@ -89,13 +90,7 @@ function ApiKey({ overview, setOverview, toast }: Ctx) {
           <button className="btn sm" onClick={() => api.refreshAccount().then(setOverview, (e) => toast((e as Error).message))}>
             Check again
           </button>
-          <button
-            className="btn sm danger"
-            onClick={async () => {
-              setOverview(await api.forgetApiKey());
-              toast("The API key was removed from this computer");
-            }}
-          >
+          <button className="btn sm danger" onClick={() => setRemoving(true)}>
             Remove key
           </button>
         </div>
@@ -150,6 +145,18 @@ function ApiKey({ overview, setOverview, toast }: Ctx) {
           Keep the key in my desktop keyring (KDE Wallet, GNOME Keyring) instead of a file
         </label>
       )}
+      {removing && (
+        <Confirm
+          title="Remove your API key?"
+          body="Zom's Modzilla can't reach your Nexus Mods account until you paste a key again. To get it back, copy it again from nexusmods.com > Settings > API keys."
+          action="Remove key"
+          onConfirm={async () => {
+            setOverview(await api.forgetApiKey());
+            toast("The API key was removed from this computer");
+          }}
+          onClose={() => setRemoving(false)}
+        />
+      )}
     </div>
   );
 }
@@ -165,11 +172,11 @@ function ThisComputer({ toast }: Ctx) {
   const missing = r.items.filter((i) => !i.ok).length;
   return (
     <div className="panel">
-      <h3>
+      <h2 className="h3">
         <MonitorCheck size={15} /> This computer
         <span className="grow" />
         <span className="muted small">{r.distro}</span>
-      </h3>
+      </h2>
       <p className="lead">{missing ? "Zom's Modzilla works without these, but they make it better. Copy the command into a terminal, then check again." : "Everything Zom's Modzilla can use is here."}</p>
       <div className="sys-list">
         {r.items.map((i) => (
@@ -231,9 +238,9 @@ function Logs({ toast }: Ctx) {
   const load = () => api.logTail(300).then(setText, (e) => setText((e as Error).message));
   return (
     <div className="panel">
-      <h3>
+      <h2 className="h3">
         <ScrollText size={15} /> Logs
-      </h3>
+      </h2>
       <p className="lead">What Zom's Modzilla did and what went wrong, for troubleshooting. Keys and private links are blanked out.</p>
       <div className="row gap-sm wrap">
         <button className="btn sm" onClick={() => void load()}>
@@ -260,9 +267,9 @@ function Links({ toast }: Ctx) {
   }, []);
   return (
     <div className="panel">
-      <h3>
+      <h2 className="h3">
         <Link2 size={15} /> Nexus Mods links
-      </h3>
+      </h2>
       <p className="lead">The <b>Mod manager download</b> button on nexusmods.com opens an nxm:// link. When Zom's Modzilla opens those links, that button adds the file to your downloads, even when the app is closed.</p>
       <div className="row gap wrap">
         {status?.ours ? (
@@ -382,7 +389,7 @@ function DeckHelp({ toast }: { toast: (t: string) => void }) {
   return (
     <details className="panel deck-help" open={deck || undefined}>
       <summary>
-        <h3 style={{ display: "inline-flex", margin: 0 }}>Steam Deck</h3>
+        <h2 className="h3" style={{ display: "inline-flex", margin: 0 }}>Steam Deck</h2>
         <span className="muted small"> {dev?.gameMode ? "· running in Game Mode" : deck ? "· this is a Steam Deck" : "· how to use Zom's Modzilla on one"}</span>
       </summary>
       {isDesktop && <AddToSteam toast={toast} />}
@@ -480,7 +487,7 @@ function LeavePanel({ toast }: { toast: (t: string) => void }) {
   const [busy, setBusy] = useState(false);
   return (
     <div className="panel">
-      <h3>Before uninstalling</h3>
+      <h2 className="h3">Before uninstalling</h2>
       <p className="lead">
         Takes the mods out of every game and puts each game's own files and your usual saves back, so the games are as they came. Your library, profiles and settings stay, ready for when you put mods in again. Running games are left alone.
       </p>
@@ -522,7 +529,7 @@ function BackupPanel(ctx: Ctx) {
   const [confirm, setConfirm] = useState<string | null>(null);
   return (
     <div className="panel">
-      <h3>Backup</h3>
+      <h2 className="h3">Backup</h2>
       <p className="lead">
         Everything Zom's Modzilla knows, in one file: profiles (with their rules, add-ons and notes), your notes and tags on mods, restore points, time played, settings and collections' installer choices. Not the mods themselves, the API key, or the download list. Keep one before reinstalling, or take it to another computer.
       </p>
@@ -598,7 +605,7 @@ export function SettingsPage(ctx: Ctx) {
         <ApiKey {...ctx} />
 
         <div className="panel">
-          <h3>Downloads</h3>
+          <h2 className="h3">Downloads</h2>
           <div className="setting">
             <span className="what">
               <b>How files download</b>
@@ -703,7 +710,7 @@ export function SettingsPage(ctx: Ctx) {
         </div>
 
         <div className="panel">
-          <h3>Storage</h3>
+          <h2 className="h3">Storage</h2>
           <div className="setting">
             <span className="what">
               <b>Library folder</b>
@@ -730,7 +737,7 @@ export function SettingsPage(ctx: Ctx) {
         </div>
 
         <div className="panel">
-          <h3>Activity</h3>
+          <h2 className="h3">Activity</h2>
           <p className="lead">What the Activity page notes. Problems with profiles always show under Needs attention.</p>
           {ACTIVITY_KINDS.map(([k, label]) => (
             <label key={k} className="setting" style={{ cursor: "pointer" }}>
@@ -744,7 +751,7 @@ export function SettingsPage(ctx: Ctx) {
 
         {ctx.games.length > 0 && (
           <div className="panel">
-            <h3>Copy mods instead of linking</h3>
+            <h2 className="h3">Copy mods instead of linking</h2>
             <p className="lead">Mods go into games as hard links: no extra space, but a tool that changes files in the game folder changes your library's copy too. Tick a game to always copy its mods instead (uses space on its drive).</p>
             {ctx.games.map((g) => (
               <label key={g.domain} className="setting" style={{ cursor: "pointer" }}>
@@ -765,7 +772,7 @@ export function SettingsPage(ctx: Ctx) {
 
         {isDesktop && (
           <div className="panel">
-            <h3>New versions</h3>
+            <h2 className="h3">New versions</h2>
             <label className="setting" style={{ cursor: "pointer" }}>
               <input type="checkbox" checked={overview.settings.checkAppUpdates !== false} onChange={(e) => void save({ checkAppUpdates: e.target.checked })} />
               <span className="what">
@@ -785,7 +792,7 @@ export function SettingsPage(ctx: Ctx) {
         {isDesktop && <LeavePanel toast={ctx.toast} />}
 
         <div className="panel">
-          <h3>Getting started</h3>
+          <h2 className="h3">Getting started</h2>
           <p className="lead">The first-run checklist: connect your account, let the website's buttons open Zom's Modzilla, find your games, get your first mod.</p>
           <button
             className="btn"
@@ -806,7 +813,7 @@ export function SettingsPage(ctx: Ctx) {
 
         {isDesktop && (
           <div className="panel">
-            <h3>When the app closes</h3>
+            <h2 className="h3">When the app closes</h2>
             <p className="muted small" style={{ marginTop: 0 }}>
               Closing the window while files download keeps them going: Zom's Modzilla stays in the system tray, and closes itself with a notification when they're done. Downloads that stop partway (a crash, a restart) carry on from where they were the next time it opens.
             </p>
@@ -827,7 +834,7 @@ export function SettingsPage(ctx: Ctx) {
         )}
 
         <div className="panel">
-          <h3>Appearance</h3>
+          <h2 className="h3">Appearance</h2>
           <div className="setting">
             <span className="what">
               <b>Theme</b>
@@ -876,7 +883,7 @@ export function SettingsPage(ctx: Ctx) {
         </div>
 
         <div className="panel">
-          <h3>About</h3>
+          <h2 className="h3">About</h2>
           <p style={{ margin: 0 }}>
             Zom's Modzilla {overview.version} by ZomBeatz Media. MIT license. Not made by or connected with Nexus Mods.
           </p>

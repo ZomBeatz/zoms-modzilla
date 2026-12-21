@@ -13,9 +13,9 @@ export function SteamFolders() {
   if (libs === null) return null;
   return (
     <div className="panel" style={{ marginTop: 20 }}>
-      <h3>
+      <h2 className="h3">
         <FolderSearch size={15} /> Where games are found
-      </h3>
+      </h2>
       {libs.length === 0 ? (
         <p className="muted">
           Steam isn't installed here (looked in ~/.local/share/Steam, ~/.steam, and the Flatpak and Snap folders), so only games you add by hand are listed.

@@ -567,7 +567,7 @@ function DownloadStatus({ jobs, onOpen }: { jobs: Job[]; onOpen: () => void }) {
         <span style={{ width: `${allBytes ? (gotBytes / allBytes) * 100 : total ? (done / total) * 100 : 0}%` }} />
       </span>
       <span className="num muted">
-        {done} of {total} done{allBytes ? ` · ${bytes(gotBytes)} of ${bytes(allBytes)}` : ""}
+        {done} of {total} done{allBytes ? <> · <span className="nb">{bytes(gotBytes)}</span> of <span className="nb">{bytes(allBytes)}</span></> : ""}
         {parts.length ? ` · ${parts.join(" · ")}` : ""}
       </span>
     </button>

@@ -141,7 +141,7 @@ export function GameTools({ game, onClose, toast, openAdd }: { game: Game; onClo
           <h3>Modding tools</h3>
           <p className="muted small">
             Run xEdit, BodySlide, Nemesis, Pandora, DynDOLOD and other Windows tools in the game's prefix: they see the mods of the profile that's in the game, like on Windows. New files a tool makes can be kept as a mod of your own.
-            {!game.activeProfile && " Put a profile in first (Play, or Put mods in game on the Profiles page)."}
+            {!game.activeProfile && " Put a profile in first (Play, or Put mods in without starting on the Profiles page)."}
           </p>
           <div className="tools-list">
             {tools.map((t) => (

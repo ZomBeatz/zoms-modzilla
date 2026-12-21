@@ -43,3 +43,14 @@ export function when(unix: number, today = new Date()): string {
 }
 
 export const percent = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.floor((part / whole) * 100)) : 0);
+
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** The line under a download's mod name: the file's name and version, or only the version when
+ * the file is named after the mod (no need to say "Lanterns of the North" twice). */
+export function fileLine(file: string, mod: string, version?: string | null): string {
+  const v = version ? version.trim() : "";
+  const same = plain(file) === plain(mod) || (!!v && plain(file) === plain(`${mod}${v}`));
+  if (same) return v ? `Version ${v}` : "";
+  return v ? `${file} · ${v}` : file;
+}

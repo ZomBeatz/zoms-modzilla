@@ -168,7 +168,7 @@ export function DiskBar({ free, total, label }: { free?: number | null; total?: 
         </div>
       )}
       <span className="disk-text num">
-        {bytes(free)} free{total ? ` of ${bytes(total)}` : ""}
+        <span className="nb">{bytes(free)}</span> free{total ? <> of <span className="nb">{bytes(total)}</span></> : ""}
         {label ? ` · ${label}` : ""}
       </span>
     </div>
@@ -191,7 +191,7 @@ export function SpaceBar({ d }: { d: { holds: string[]; total: number; free: num
   return (
     <div className={`disk space${low ? " low" : ""}`}>
       <span className="disk-text num">
-        <b>{d.holds.join(" and ")}</b> · {bytes(d.free)} free of {bytes(d.total)}
+        Drive for <b>{d.holds.join(" and ")}</b>: <span className="nb">{bytes(d.free)}</span> free of <span className="nb">{bytes(d.total)}</span>
       </span>
       <div className="space-bar" role="img" aria-label={`${parts.map((p) => `${p.label} ${bytes(p.v)}`).join(", ")}, ${bytes(d.free)} free`}>
         {parts.map((p) => (
@@ -228,8 +228,25 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState | null; onClose
     const w = box.current?.offsetWidth ?? 240;
     const h = box.current?.offsetHeight ?? 200;
     setPos({ left: Math.max(8, Math.min(menu.x, window.innerWidth - w - 8)), top: Math.max(8, Math.min(menu.y, window.innerHeight - h - 8)) });
+    // Keyboard: focus goes into the menu, the arrows move through it, and Escape goes back to
+    // where it was opened from.
+    const opener = document.activeElement as HTMLElement | null;
+    const items = () => [...(box.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    items()[0]?.focus({ preventScroll: true });
     const away = (e: Event) => !box.current?.contains(e.target as Node) && onClose();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+        opener?.focus?.({ preventScroll: true });
+      } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.defaultPrevented) {
+        // (In Deck mode the D-pad code has moved the focus already.)
+        const all = items();
+        if (!all.length || !box.current?.contains(document.activeElement)) return;
+        e.preventDefault();
+        const i = all.indexOf(document.activeElement as HTMLElement);
+        all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length].focus();
+      }
+    };
     window.addEventListener("mousedown", away);
     window.addEventListener("keydown", key);
     window.addEventListener("resize", onClose);

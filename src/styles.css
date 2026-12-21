@@ -1,5 +1,19 @@
 /* Zom's Modzilla. Colors, type and spacing come from tokens.css (the ZomBeatz design system). */
 
+/* Light mode: grey, blue, amber, green and red text a step darker than the shared tokens, so they
+   reach 4.5:1 on white, the page grey and the soft tints behind active items and pills. Dark mode:
+   grey a step lighter (it sits on the sidebar's darker panels). Only here, not in tokens.css. */
+:root { --zb-muted: #5b6375; --zb-accent: #1a6199; --zb-warn: #a14a07; --zb-ok: #137036; --zb-danger: #b91c1c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --zb-muted: #969cae; --zb-accent: var(--zb-blue-light); --zb-warn: #fbbf24; --zb-ok: #4ade80; --zb-danger: #f87171; }
+}
+:root[data-theme="dark"] { --zb-muted: #969cae; --zb-accent: var(--zb-blue-light); --zb-warn: #fbbf24; --zb-ok: #4ade80; --zb-danger: #f87171; }
+/* The wordmark keeps the brand blue (big, bold text, so it reads at 3:1). */
+:root:not([data-theme="dark"]) .brand-name { color: var(--zb-blue); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .brand-name { color: var(--zb-accent); } }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+h2.h3 { font-size: 14px; margin: 0 0 10px; gap: 7px; }
+
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 html { font-size: var(--zb-size); }
@@ -16,7 +30,9 @@ input, textarea, select {
   min-width: 0;
 }
 input:focus, textarea:focus, select:focus { border-color: var(--zb-accent); box-shadow: 0 0 0 3px var(--zb-accent-soft); }
-:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--zb-accent-soft); }
+/* A solid ring in every mode (the soft glow was too faint to see), like Deck mode's. */
+:focus-visible { outline: 3px solid var(--zb-accent); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 0; }
 input[type="checkbox"] { accent-color: var(--zb-accent); width: 15px; height: 15px; margin: 0; }
 input[type="color"] { padding: 2px; width: 36px; height: 30px; cursor: pointer; }
 textarea { resize: vertical; width: 100%; }
@@ -202,11 +218,10 @@ a.btn { color: inherit; text-decoration: none; }
 /* ---------- toast ---------- */
 .toast {
   position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 300;
-  background: var(--zb-text); color: var(--zb-bg); border-radius: 999px; padding: 8px 10px 8px 18px;
+  background: var(--zb-tile-top); color: #e6e8ef; border-radius: 999px; padding: 8px 10px 8px 18px;
   display: flex; align-items: center; gap: 10px; box-shadow: var(--zb-shadow-lg); animation: pop .14s; font-size: 13px;
 }
-.toast .btn { background: transparent; color: var(--zb-accent); border-color: transparent; font-weight: 700; }
-:root .toast .btn { color: var(--zb-blue-light); }
+.toast .btn { background: transparent; color: var(--zb-blue-light); border-color: transparent; font-weight: 700; }
 
 /* ---------- Zom's Modzilla ---------- */
 .nav-item .pill { margin-left: auto; }
@@ -241,7 +256,7 @@ a.btn { color: inherit; text-decoration: none; }
 .mods { display: flex; flex-direction: column; gap: 10px; }
 .mod-card { display: flex; gap: 14px; padding: 12px 14px; }
 .mod-card .thumb { width: 96px; height: 60px; border-radius: 7px; object-fit: cover; background: var(--zb-surface-2); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--zb-muted); }
-.mod-card h3 { margin: 0; }
+.mod-card h3, .mod-card h2.h3 { margin: 0; }
 .mod-card .meta { font-size: 12px; color: var(--zb-muted); display: flex; gap: 6px 10px; flex-wrap: wrap; margin-top: 2px; }
 .pick-list { display: flex; flex-direction: column; border: 1px solid var(--zb-border); border-radius: var(--zb-radius); overflow: hidden; }
 .pick-item { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-bottom: 1px solid var(--zb-border); cursor: pointer; }
@@ -250,7 +265,7 @@ a.btn { color: inherit; text-decoration: none; }
 .pick-item input { margin-top: 3px; }
 .pick-item .meta { font-size: 12px; color: var(--zb-muted); }
 .settings { max-width: 760px; display: flex; flex-direction: column; gap: 16px; }
-.settings .panel > h3 { margin-bottom: 4px; }
+.settings .panel > h3, .settings .panel > h2.h3 { margin-bottom: 4px; }
 .settings .panel > .lead { color: var(--zb-text-2); font-size: 13px; margin: 0 0 14px; }
 .setting { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--zb-border); }
 .setting:first-of-type { border-top: none; }
@@ -500,7 +515,7 @@ img.blurred { filter: blur(14px) saturate(0.6); transform: scale(1.08); }
 .layer .row { align-items: center; }
 .layer .check { margin: 0; }
 .layer-name { background: transparent; border: 1px solid transparent; border-radius: var(--zb-radius-sm); padding: 3px 6px; font: inherit; font-weight: 600; color: var(--zb-text); min-width: 0; width: 180px; }
-.layer-name:hover, .layer-name:focus { border-color: var(--zb-border); background: var(--zb-surface); outline: none; }
+.layer-name:hover, .layer-name:focus { border-color: var(--zb-border); background: var(--zb-surface); }
 .layer.yours .layer-name { font-weight: 400; }
 .layer-mods { padding: 6px 4px 2px 34px; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
 
@@ -705,3 +720,40 @@ html.deck ::-webkit-scrollbar { width: 12px; height: 12px; }
 .discord-join:hover { filter: brightness(1.08); }
 .discord-actions { align-items: center; }
 .guide + .discord-card, .lead + .discord-card { margin: 0 0 14px; }
+
+/* Profile settings: the profile's switches, tucked under the toolbar. */
+.profile-settings { margin: -6px 0 12px; }
+.profile-settings summary { cursor: pointer; padding: 4px 0; }
+.profile-settings-body { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 8px 2px 2px; }
+
+/* Getting started down to one line once only one step is left. */
+.setup.one { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; }
+.setup.one .grow { min-width: 0; }
+
+/* Downloads: where the table has less than about 1,000px (a Steam Deck in Deck mode, a narrow
+   window, a phone), each file is a block: name and status, then its game, progress and actions. */
+.dl-wrap { container-type: inline-size; }
+@container (max-width: 1000px) {
+  .dl-table thead { display: none; }
+  .dl-table, .dl-table tbody { display: block; }
+  .dl-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "mod status" "game game" "prog prog" "act act"; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--zb-border); }
+  .dl-table tbody tr:last-child { border-bottom: none; }
+  .dl-table tbody tr.group-row, .dl-table tbody tr.empty-row { display: block; padding: 0; }
+  .dl-table td { display: block; height: auto; padding: 0; border-bottom: none; }
+  .dl-table tr.group-row td, .dl-table tr.empty-row td { padding: 8px 12px; }
+  .dl-table td.mod { grid-area: mod; }
+  .dl-table td.status { grid-area: status; justify-self: end; }
+  .dl-table td.game { grid-area: game; display: block !important; }
+  .dl-table td.prog { grid-area: prog; width: auto; }
+  .dl-table td.actions { grid-area: act; width: auto; text-align: left; white-space: normal; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .dl-table td.actions:empty { display: none; }
+}
+.nb { white-space: nowrap; }
+
+/* The open profile in the list: its grey line and pills on the soft blue stay readable. */
+.profile-item.active .sub { color: var(--zb-text-2); }
+.profile-item.active .pill { background: color-mix(in srgb, var(--c) 12%, var(--zb-surface)); }
+/* The green badge on a game's picture: dark enough for white text in dark mode too. */
+:root[data-theme="dark"] .game-badge { background: color-mix(in srgb, var(--zb-ok) 40%, #000); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .game-badge { background: color-mix(in srgb, var(--zb-ok) 40%, #000); } }
+@media (max-width: 700px) { .setup.one .ellipsis { white-space: normal; } .setup.one .ellipsis .muted { display: none; } }

@@ -360,7 +360,7 @@ export function Library({ toast, libraryVersion, openAdd, overview, game: picked
               <div className="thumb">{m.pictureUrl ? <img className={`thumb${blur && adultMod(m) ? " blurred" : ""}`} src={m.pictureUrl} alt="" loading="lazy" /> : <Cover domain={m.game} name={m.game} />}</div>
               <div className="grow">
                 <div className="row gap">
-                  <h3 className="grow">
+                  <h2 className="h3 grow">
                     {m.local ? (
                       m.name
                     ) : (
@@ -369,7 +369,7 @@ export function Library({ toast, libraryVersion, openAdd, overview, game: picked
                         <ExternalLink size={12} />
                       </button>
                     )}
-                  </h3>
+                  </h2>
                   {tsOf(m) ? (
                     <button className="pill accent" title="From Thunderstore: open its page" onClick={() => act(openUrl(`https://thunderstore.io/package/${tsOf(m)!.replace("-", "/")}/`))}>
                       Thunderstore

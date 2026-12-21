@@ -80,7 +80,7 @@ export const GUIDES: { id: string; title: string; body: (go: Ctx["go"]) => React
     title: "My mods don't show up in the game",
     body: (go) => (
       <ul>
-        <li>Press <b>Play</b> in Zom's Modzilla (or Put mods in game on the profile) before starting from Steam: that's when mods go in.</li>
+        <li>Press <b>Play</b> in Zom's Modzilla (or Put mods in without starting on the profile) before starting from Steam: that's when mods go in.</li>
         <li>
           Run <b>Check for conflicts</b> on the profile: it finds mods packed a folder too deep, missing requirements and plugins, and loaders that need a Steam launch option under Proton.
         </li>

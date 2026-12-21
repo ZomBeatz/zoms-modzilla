@@ -11,7 +11,7 @@ import { factKey, isAdult, isGone, needersOf, softNote, useFacts } from "../fact
 import { onWantProfile, rememberProfile, rememberRecent, rememberedProfile, setTriedOff, takeWantedProfile, triedOff } from "../nav";
 import { usePlayLabel } from "../GameStatus";
 import { bytes } from "../format";
-import { Confirm, Dialog } from "../ui";
+import { Confirm, Dialog, tidy } from "../ui";
 import { CollectionCard } from "./CollectionCard";
 import { FomodDialog } from "./FomodDialog";
 import { SmapiPanel } from "./SmapiPanel";
@@ -327,7 +327,7 @@ function CheckPanel({ report, gameName, gameDomain, onCopied, onSwitchOff, onUpd
             <b>The game has an older version of this profile.</b> You changed it after its mods last went into the game{report.gameLog ? ", so what the game said below may already be fixed" : ""}. Put the mods in again (or press Play) to bring the game up to date.
           </span>
           <button className="btn sm primary" onClick={onApply}>
-            Put mods in game
+            Put mods in without starting
           </button>
         </div>
       )}
@@ -687,7 +687,7 @@ function PasteCode({ onClose, onOpened }: { onClose: () => void; onOpened: (r: {
   );
 }
 
-export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames, openAdd, gameStates, jobs }: Ctx) {
+export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames, openAdd, gameStates, jobs, menu }: Ctx) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [games, setGames] = useState<Game[]>([]);
   const [mods, setMods] = useState<StoredMod[]>([]);
@@ -949,7 +949,81 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
     api.orderProfiles(ids).then(setProfiles, (e) => toast((e as Error).message));
   };
 
-  const playNow = (p: Profile) => requestPlay(p.id, () => void run("play", () => api.play(p.id), (a) => `${appliedWords(a)}. Starting the game.`).then(() => load()));
+  const playGo = (p: Profile) => requestPlay(p.id, () => void run("play", () => api.play(p.id), (a) => `${appliedWords(a)}. Starting the game.`).then(() => load()));
+  // Problems that stop mods working ask first: Play anyway, or see them.
+  const [playAnyway, setPlayAnyway] = useState<{ p: Profile; n: number } | null>(null);
+  const playNow = (p: Profile) => {
+    const n = checks[p.id] ? problemCount(checks[p.id]) : 0;
+    if (n > 0) setPlayAnyway({ p, n });
+    else playGo(p);
+  };
+  const showProblems = () => {
+    const panel = document.querySelector<HTMLElement>(".check-panel");
+    if (!panel) return;
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    panel.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  };
+
+  /** What's on in Profile settings, for its one-line summary. */
+  const settingsOn = open ? [!open.manualRequirements && "handles requirements", open.newDownloads && "takes new downloads", open.ownSaves && "own saves"].filter((x): x is string => !!x) : [];
+
+  /** The More menu: everything for this profile that isn't used every time. */
+  const openMore = (el: HTMLElement) => {
+    if (!open) return;
+    const r = el.getBoundingClientRect();
+    const items = tidy([
+      {
+        label: "Duplicate",
+        icon: <Copy size={14} />,
+        run: async () => {
+          const copy = await api.saveProfile({ ...open, id: "", name: `${open.name} (copy)`, newDownloads: false }).catch((e) => toast((e as Error).message));
+          if (copy) {
+            setProfiles((all) => [...(all ?? []), copy]);
+            setOpenId(copy.id);
+            toast(`Made “${copy.name}”`);
+          }
+        },
+      },
+      (profiles ?? []).some((x) => x.game === open.game && x.id !== open.id) && { label: "Add a profile's mods…", icon: <Merge size={14} />, run: () => setMerging(true) },
+      shown.length > 1 && { label: "Compare with another profile…", icon: <Columns2 size={14} />, run: () => setComparing(true) },
+      { label: "History", icon: <HistoryIcon size={14} />, run: () => setHistoryOpen(true) },
+      "sep",
+      (LOOT_GAMES.includes(open.game) || (!isDesktop && open.game === "frostrim")) && { label: "Sort plugins (LOOT)…", icon: <ArrowDownUp size={14} />, run: () => setSorting(true) },
+      !!openGame?.saveFolder && { label: "Save snapshots…", icon: <Camera size={14} />, run: () => setSnapping(true) },
+      { label: "Mod settings", icon: <SlidersHorizontal size={14} />, run: () => setEditing(true) },
+      !halving &&
+        open.mods.filter((m) => m.enabled).length > 1 && {
+          label: "Find a problem mod",
+          icon: <SearchCheck size={14} />,
+          run: () => {
+            const h = startHalving(open.mods, needsOf);
+            void halvingStep(h, `Round 1: ${plural(h.suspects.length - h.on.length, "mod")} switched off. Play, then say whether the problem is still there.`);
+          },
+        },
+      { label: "Ask AI…", icon: <Bot size={14} />, run: () => setAsking(true) },
+      "sep",
+      {
+        label: "Copy share code",
+        icon: <Share2 size={14} />,
+        run: async () => {
+          const code = await run("share", () => api.shareCode(open.id));
+          if (code) await navigator.clipboard.writeText(code).then(() => toast(`Copied a share code for “${open.name}” (${Math.ceil(code.length / 1000)} KB of text). Whoever pastes it in Zom's Modzilla gets the same mods.`), () => toast("Couldn't copy the code."));
+        },
+      },
+      isDesktop && {
+        label: "Save as mod pack…",
+        icon: <FileDown size={14} />,
+        run: async () => {
+          const path = await pickSave("Save mod pack", `${open.name}.json`);
+          if (path) await run("export", () => api.exportPack(open.id, path), () => "Saved the mod pack. Share it so others can get the same mods.");
+        },
+      },
+      "sep",
+      { label: "Delete profile…", icon: <Trash2 size={14} />, danger: true, run: () => setDeleting(open) },
+    ]);
+    const at = { preventDefault() {}, stopPropagation() {}, clientX: r.right - 260, clientY: r.bottom + 4 } as unknown as React.MouseEvent;
+    menu(at, items);
+  };
 
   const move = (i: number, d: number) => {
     if (!open) return;
@@ -1136,6 +1210,9 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
                 <div className="row gap wrap hero-actions">
                   <input className="profile-name" value={open.name} aria-label="Profile name" onChange={(e) => setProfiles((all) => (all ?? []).map((x) => (x.id === open.id ? { ...x, name: e.target.value } : x)))} onBlur={() => save(open)} />
                   <span className="grow" />
+                  <button className="btn" onClick={() => setAdding(true)}>
+                    <Plus size={15} /> Add mods…
+                  </button>
                   <button className="btn" disabled={!!busy} onClick={check}>
                     <ShieldCheck size={15} /> {busy === "check" || checking === open.id ? "Checking…" : checks[open.id] ? "Check again" : "Check for conflicts"}
                   </button>
@@ -1149,48 +1226,8 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
               </Hero>
 
               <div className="toolbar">
-                <button className="btn" onClick={() => setAdding(true)}>
-                  <Plus size={15} /> Add mods…
-                </button>
-                <label className="check" title="Puts in what the profile's mods need (from your library), switches it on, and loads it before the mods needing it. Your own order is kept otherwise.">
-                  <input type="checkbox" checked={!open.manualRequirements} onChange={(e) => void save({ ...open, manualRequirements: !e.target.checked })} /> Handle requirements
-                </label>
-                <label className="check" title="Every finished download for this game goes into this profile, with what it needs. One profile per game can do this.">
-                  <input
-                    type="checkbox"
-                    checked={!!open.newDownloads}
-                    onChange={async (e) => {
-                      const on = e.target.checked;
-                      // Only one profile per game takes new downloads.
-                      if (on) for (const o of (profiles ?? []).filter((x) => x.game === open.game && x.id !== open.id && x.newDownloads)) await save({ ...o, newDownloads: false });
-                      await save({ ...open, newDownloads: on });
-                    }}
-                  />{" "}
-                  New downloads go here
-                </label>
-                <label
-                  className="check"
-                  title={
-                    openGame?.saveFolder
-                      ? `This profile keeps its own saves. When it goes into the game, the saves there now are moved aside (nothing is deleted) and this profile's come in: ${openGame.saveFolder}`
-                      : "Set where this game keeps its saves on the Games page first"
-                  }
-                  style={openGame?.saveFolder ? undefined : { opacity: 0.5 }}
-                >
-                  <input
-                    type="checkbox"
-                    disabled={!openGame?.saveFolder}
-                    checked={!!open.ownSaves}
-                    onChange={(e) => {
-                      void save({ ...open, ownSaves: e.target.checked });
-                      if (e.target.checked && openGame?.steamCloud) toast(`Steam Cloud keeps ${openGame.name}'s saves and puts them back into this profile's folder. Turn it off for this game in Steam (Properties › General) to keep the saves apart.`);
-                    }}
-                  />{" "}
-                  Own saves
-                </label>
-
-                <button className="btn" disabled={!!busy} onClick={() => run("apply", () => api.applyProfile(open.id), appliedWords)} title="Put the mods in without starting the game">
-                  <Upload size={15} /> {busy === "apply" ? "Putting mods in…" : "Put mods in game"}
+                <button className="btn" disabled={!!busy} onClick={() => run("apply", () => api.applyProfile(open.id), appliedWords)} title="Puts this profile's mods in the game's folder, without starting the game. Play does this and then starts it.">
+                  <Upload size={15} /> {busy === "apply" ? "Putting mods in…" : "Put mods in without starting"}
                 </button>
                 {openGame?.activeProfile && (
                   <button className="btn" disabled={!!busy} onClick={() => run("clear", () => api.clearGame(open.game), () => `Took the mods out of ${openGame.name}; its own files are back`)}>
@@ -1216,87 +1253,55 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
                 >
                   <RefreshCw size={15} className={busy === "updates" ? "spin" : ""} /> {busy === "updates" ? "Checking…" : "Update this profile"}
                 </button>
-                <button
-                  className="btn ghost"
-                  title="A copy of this profile to try changes on"
-                  onClick={async () => {
-                    const copy = await api.saveProfile({ ...open, id: "", name: `${open.name} (copy)`, newDownloads: false }).catch((e) => toast((e as Error).message));
-                    if (copy) {
-                      setProfiles((all) => [...(all ?? []), copy]);
-                      setOpenId(copy.id);
-                      toast(`Made “${copy.name}”`);
-                    }
-                  }}
-                >
-                  <Copy size={15} /> Duplicate
-                </button>
-                {(profiles ?? []).some((x) => x.game === open.game && x.id !== open.id) && (
-                  <button className="btn ghost" title="Add another profile's mods to this one" onClick={() => setMerging(true)}>
-                    <Merge size={15} /> Add a profile's mods…
-                  </button>
-                )}
-                {(LOOT_GAMES.includes(open.game) || (!isDesktop && open.game === "frostrim")) && (
-                  <button className="btn ghost" title="Sort the plugins with LOOT's community masterlist, and see its notes" onClick={() => setSorting(true)}>
-                    <ArrowDownUp size={15} /> Sort plugins (LOOT)…
-                  </button>
-                )}
-                {openGame?.saveFolder && (
-                  <button className="btn ghost" title="Keep a copy of the game's saves before trying risky mods, and put it back in a click" onClick={() => setSnapping(true)}>
-                    <Camera size={15} /> Save snapshots…
-                  </button>
-                )}
-                <button className="btn ghost" title="Ask an AI about this profile: crashes, logs, which mod to blame (optional, set up in Settings)" onClick={() => setAsking(true)}>
-                  <Bot size={15} /> Ask AI…
-                </button>
-                <button className="btn ghost" title="Change what the mods' settings files say, for this profile only" onClick={() => setEditing(true)}>
-                  <SlidersHorizontal size={15} /> Mod settings
-                </button>
-                {!halving && open.mods.filter((m) => m.enabled).length > 1 && (
-                  <button
-                    className="btn ghost"
-                    title="Something's wrong in the game and you don't know which mod: switch half the mods off, play, say if it's still there, and repeat"
-                    onClick={() => {
-                      const h = startHalving(open.mods, needsOf);
-                      void halvingStep(h, `Round 1: ${plural(h.suspects.length - h.on.length, "mod")} switched off. Play, then say whether the problem is still there.`);
-                    }}
-                  >
-                    <SearchCheck size={15} /> Find a problem mod
-                  </button>
-                )}
-                <button className="btn ghost" title="What went into the game before, to go back to" onClick={() => setHistoryOpen(true)}>
-                  <HistoryIcon size={15} /> History
-                </button>
-                {shown.length > 1 && (
-                  <button className="btn ghost" title="See how this profile differs from another" onClick={() => setComparing(true)}>
-                    <Columns2 size={15} /> Compare
-                  </button>
-                )}
                 <span className="grow" />
-                <button
-                  className="btn ghost"
-                  title="Copy this profile as a code to paste in a message: Nexus Mods numbers only, never the mods' files"
-                  onClick={async () => {
-                    const code = await run("share", () => api.shareCode(open.id));
-                    if (code) await navigator.clipboard.writeText(code).then(() => toast(`Copied a share code for “${open.name}” (${Math.ceil(code.length / 1000)} KB of text). Whoever pastes it in Zom's Modzilla gets the same mods.`), () => toast("Couldn't copy the code."));
-                  }}
-                >
-                  <Share2 size={15} /> Copy share code
-                </button>
-                {isDesktop && (
-                  <button
-                    className="btn ghost"
-                    onClick={async () => {
-                      const path = await pickSave("Save mod pack", `${open.name}.json`);
-                      if (path) await run("export", () => api.exportPack(open.id, path), () => "Saved the mod pack. Share it so others can get the same mods.");
-                    }}
-                  >
-                    <FileDown size={15} /> Save as mod pack…
-                  </button>
-                )}
-                <button className="icon-btn danger" title="Delete profile" aria-label="Delete profile" onClick={() => setDeleting(open)}>
-                  <Trash2 size={15} />
+                <button className="btn more-btn" aria-haspopup="menu" title="More for this profile: copy, compare, history, settings files, share, delete" onClick={(e) => openMore(e.currentTarget)}>
+                  More <ChevronDown size={15} />
                 </button>
               </div>
+
+              <details className="profile-settings">
+                <summary className="small muted">
+                  Profile settings{settingsOn.length ? `: ${settingsOn.join(", ")}` : ""}
+                </summary>
+                <div className="profile-settings-body">
+                  <label className="check" title="Puts in what the profile's mods need (from your library), switches it on, and loads it before the mods needing it. Your own order is kept otherwise.">
+                    <input type="checkbox" checked={!open.manualRequirements} onChange={(e) => void save({ ...open, manualRequirements: !e.target.checked })} /> Handle requirements
+                  </label>
+                  <label className="check" title="Every finished download for this game goes into this profile, with what it needs. One profile per game can do this.">
+                    <input
+                      type="checkbox"
+                      checked={!!open.newDownloads}
+                      onChange={async (e) => {
+                        const on = e.target.checked;
+                        // Only one profile per game takes new downloads.
+                        if (on) for (const o of (profiles ?? []).filter((x) => x.game === open.game && x.id !== open.id && x.newDownloads)) await save({ ...o, newDownloads: false });
+                        await save({ ...open, newDownloads: on });
+                      }}
+                    />{" "}
+                    New downloads go here
+                  </label>
+                  <label
+                    className="check"
+                    title={
+                      openGame?.saveFolder
+                        ? `This profile keeps its own saves. When it goes into the game, the saves there now are moved aside (nothing is deleted) and this profile's come in: ${openGame.saveFolder}`
+                        : "Set where this game keeps its saves on the Games page first"
+                    }
+                    style={openGame?.saveFolder ? undefined : { opacity: 0.5 }}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={!openGame?.saveFolder}
+                      checked={!!open.ownSaves}
+                      onChange={(e) => {
+                        void save({ ...open, ownSaves: e.target.checked });
+                        if (e.target.checked && openGame?.steamCloud) toast(`Steam Cloud keeps ${openGame.name}'s saves and puts them back into this profile's folder. Turn it off for this game in Steam (Properties › General) to keep the saves apart.`);
+                      }}
+                    />{" "}
+                    Own saves
+                  </label>
+                </div>
+              </details>
 
               <details className="profile-note" open={!!open.note}>
                 <summary className="small muted">{open.note ? "Your notes" : "Add notes about this profile"}</summary>
@@ -1593,9 +1598,13 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
                         <th style={{ width: 34 }} className="r">
                           #
                         </th>
-                        <th style={{ width: 30 }} />
+                        <th style={{ width: 30 }}>
+                          <span className="sr-only">On</span>
+                        </th>
                         <th>Mod</th>
-                        <th />
+                        <th>
+                          <span className="sr-only">Actions</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1921,6 +1930,40 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
         />
       )}
       {adding && open && <AddMods profile={open} mods={mods} onClose={() => setAdding(false)} onAdd={(picked) => save({ ...open, mods: [...open.mods, ...picked.map((p) => ({ ...p, enabled: true }))] })} />}
+      {playAnyway && (
+        <Dialog
+          title="Play anyway?"
+          onClose={() => setPlayAnyway(null)}
+          foot={
+            <>
+              <button
+                className="btn"
+                onClick={() => {
+                  setPlayAnyway(null);
+                  if (playAnyway.p.id !== open?.id) setOpenId(playAnyway.p.id);
+                  setTimeout(showProblems, 50);
+                }}
+              >
+                Show problems
+              </button>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  const p = playAnyway.p;
+                  setPlayAnyway(null);
+                  playGo(p);
+                }}
+              >
+                <Play size={15} /> Play anyway
+              </button>
+            </>
+          }
+        >
+          <p style={{ margin: 0 }}>
+            The check found {playAnyway.n === 1 ? "1 problem that will stop mods loading" : `${playAnyway.n} problems that will stop mods loading`} in “{playAnyway.p.name}”. The game still starts, but the mods they're about may not work.
+          </p>
+        </Dialog>
+      )}
       {deleting && (
         <Confirm
           title="Delete this profile?"

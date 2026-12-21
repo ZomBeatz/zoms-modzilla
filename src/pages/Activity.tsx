@@ -250,7 +250,7 @@ export function Activity({ go, toast, libraryVersion, gameStates, game, games }:
                       </div>
                       {pr.fix === "apply" && !isIgnored && (
                         <button className="btn sm" disabled={!!busy} onClick={() => void applyProfile(p)}>
-                          <Upload size={14} /> {busy === `apply:${p.id}` ? "Putting in…" : "Put mods in game"}
+                          <Upload size={14} /> {busy === `apply:${p.id}` ? "Putting in…" : "Put mods in without starting"}
                         </button>
                       )}
                       {pr.fix === "copy" && pr.copy && !isIgnored && (

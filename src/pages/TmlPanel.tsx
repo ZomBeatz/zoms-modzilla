@@ -40,9 +40,9 @@ export function TmlPanel({ toast }: { toast: (t: string) => void }) {
     <div className="panel tml">
       <div className="row gap">
         <Pickaxe size={18} color="var(--zb-accent)" />
-        <h3 className="grow" style={{ margin: 0 }}>
+        <h2 className="h3 grow" style={{ margin: 0 }}>
           tModLoader (Terraria)
-        </h3>
+        </h2>
         <button className="btn sm" onClick={() => void api.openSteam("tmodloader-workshop").catch((e) => toast((e as Error).message))} title="Subscribe to mods on Steam; they show up here">
           <ExternalLink size={13} /> Workshop on Steam
         </button>

@@ -4,7 +4,7 @@ import { api, fileUrl, modUrl, openUrl, type Job, type ModFacts, type StoredMod 
 import { factKey, isAdult, isGone, useFacts } from "../facts";
 import { GameTag } from "../art";
 import { awaitingClick, type Ctx } from "../App";
-import { bytes, eta, percent, plural, speed } from "../format";
+import { bytes, eta, fileLine, percent, plural, speed } from "../format";
 import { Confirm, StatusPill, Stepper, tidy } from "../ui";
 import { AddToProfile } from "./AddToProfile";
 import { NeedsDialog, NeedsLine } from "./Needs";
@@ -95,7 +95,7 @@ function Progress({ j }: { j: Job }) {
   const busy = j.status === "starting" || j.status === "storing" || (j.status === "downloading" && !j.size);
   return (
     <>
-      <div className={`progress ${kind}${busy ? " busy" : ""}`} role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}>
+      <div className={`progress ${kind}${busy ? " busy" : ""}`} role="progressbar" aria-label={`${j.modName}: download progress`} aria-valuenow={j.status === "done" ? 100 : p} aria-valuemin={0} aria-valuemax={100}>
         <div style={{ width: `${j.status === "done" ? 100 : p}%` }} />
       </div>
       <div className="sub num">
@@ -183,7 +183,7 @@ export function Downloads(ctx: Ctx) {
 
   const row = (j: Job, i: number) => (
     <tr key={j.id} onContextMenu={(e) => menu(e, rowMenu(j, j.status === "done" ? 0 : i))}>
-      <td>
+      <td className="mod">
         <div className="name">
           <button className="link-name" title="Open the mod's page on Nexus Mods" onClick={() => act(openUrl(modUrl(j.game, j.modId)))}>
             {j.modName}
@@ -191,18 +191,17 @@ export function Downloads(ctx: Ctx) {
           </button>
         </div>
         <div className="sub">
-          {j.name}
-          {j.version ? ` · ${j.version}` : ""}
+          {fileLine(j.name, j.modName, j.version)}
           {adultJob(j) && <span className="pill warn tiny-pill">Adult</span>}
           {isGone(facts[factKey(j.game, j.modId)]) && <span className="pill warn tiny-pill" title="Nexus Mods doesn't show this mod any more (hidden, removed or being checked)">Gone from Nexus Mods</span>}
         </div>
         {facts[`${j.game}:${j.modId}`] && <NeedsLine facts={facts[`${j.game}:${j.modId}`]} library={library} jobs={allJobs} onOpen={() => setNeedsOf(facts[`${j.game}:${j.modId}`])} />}
         {j.error && !awaitingClick(j) && <div className={j.status === "failed" ? "err-text" : "warn-text"}>{j.error}</div>}
       </td>
-      <td className="hide-narrow muted small">
+      <td className="game hide-narrow muted small">
         <GameTag domain={j.game} />
       </td>
-      <td>{awaitingClick(j) ? <span className="pill" title="Waiting for you to click Slow download on the file's page">Waiting for you</span> : <StatusPill status={j.status} />}</td>
+      <td className="status">{awaitingClick(j) ? <span className="pill" title="Waiting for you to click Slow download on the file's page">Waiting for you</span> : <StatusPill status={j.status} />}</td>
       <td className="prog">
         <Progress j={j} />
       </td>
@@ -394,21 +393,23 @@ export function Downloads(ctx: Ctx) {
               </button>
             )}
           </div>
-        <div className="table-wrap">
-          <table className="table">
+        <div className="table-wrap dl-wrap">
+          <table className="table dl-table">
             <thead>
               <tr>
                 <th style={{ minWidth: 220 }}>Mod</th>
                 <th className="hide-narrow">Game</th>
                 <th>Status</th>
                 <th>Progress</th>
-                <th />
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {waitingShown.map((j) => row(j, waiting.indexOf(j)))}
               {waitingShown.length + doneShown.length === 0 && (
-                <tr>
+                <tr className="empty-row">
                   <td colSpan={5} className="muted">
                     Nothing here matches “{SHOW_LABEL[show] ?? show.slice(4)}”.{" "}
                     <button className="link-name" onClick={() => setShow("all")}>

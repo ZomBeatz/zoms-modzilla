@@ -162,6 +162,39 @@ pub async fn game(http: &reqwest::Client, cache: &Path, steam: Option<u32>, doma
     Ok(game_in(&schema(http, cache).await?, steam, domain, name))
 }
 
+/// A game on Thunderstore, as Add game lists it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TsListed {
+    /// The ecosystem file's name for it ("riskofrain2"), safe as a game's short name.
+    pub label: String,
+    pub name: String,
+    pub steam: Option<u32>,
+    /// Zom's Modzilla can put its mods in (not only look at them).
+    pub supported: bool,
+}
+
+/// Every game in the ecosystem file that has mods on Thunderstore, by name.
+pub fn all_in(schema: &Value) -> Vec<TsListed> {
+    let Some(games) = schema.get("games").and_then(Value::as_object) else { return vec![] };
+    let mut out: Vec<TsListed> = games
+        .iter()
+        .filter(|(_, g)| g["r2modman"].as_array().is_some_and(|a| !a.is_empty()))
+        .filter_map(|(label, g)| {
+            let steam = g["distributions"].as_array().and_then(|d| d.iter().find(|x| x["platform"] == "steam")).and_then(|x| x["identifier"].as_str()).and_then(|i| i.parse().ok());
+            let t = game_in(schema, steam, label, "")?;
+            let short: String = label.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+            (!short.is_empty()).then(|| TsListed { label: short, name: t.name, steam, supported: t.supported })
+        })
+        .collect();
+    out.sort_by_key(|g| g.name.to_lowercase());
+    out
+}
+
+pub async fn all_games(http: &reqwest::Client, cache: &Path) -> Result<Vec<TsListed>, String> {
+    Ok(all_in(&schema(http, cache).await?))
+}
+
 /// One package, with what's needed of each version.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -844,6 +877,23 @@ mod tests {
         assert_eq!((g.community.as_str(), g.supported, g.rules.len()), ("valheim", true, 1));
         assert!(game_in(&schema, None, "valheim", "").is_some(), "by name too");
         assert!(game_in(&schema, Some(1), "nope", "Nope").is_none());
+    }
+
+    #[test]
+    fn lists_every_game_for_add_game() {
+        let schema: Value = serde_json::json!({
+            "games": {
+                "valheim": { "meta": { "displayName": "Valheim" }, "distributions": [{ "platform": "steam", "identifier": "892970" }],
+                    "r2modman": [{ "packageIndex": "https://thunderstore.io/c/valheim/api/v1/package-listing-index/", "packageLoader": "bepinex",
+                        "installRules": [{ "route": "BepInEx/plugins", "defaultFileExtensions": [".dll"], "trackingMethod": "subdir", "isDefaultLocation": true }] }] },
+                "Another Game!": { "meta": { "displayName": "Another Game" }, "r2modman": [{ "packageIndex": "https://thunderstore.io/c/another/api/v1/", "packageLoader": "none" }] },
+                "nomods": { "meta": { "displayName": "No Mods" } }
+            }
+        });
+        let all = all_in(&schema);
+        assert_eq!(all.len(), 2);
+        assert_eq!((all[0].label.as_str(), all[0].name.as_str(), all[0].steam, all[0].supported), ("anothergame", "Another Game", None, false));
+        assert_eq!((all[1].label.as_str(), all[1].steam, all[1].supported), ("valheim", Some(892970), true));
     }
 }
 

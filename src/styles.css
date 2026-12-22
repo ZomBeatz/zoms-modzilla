@@ -816,3 +816,8 @@ html.deck .section-links button { min-height: 38px; }
 .version-status { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
 .version-status p { margin: 0; }
 .version-status .grow { flex: 1 1 320px; }
+
+/* Settings › Mod stores: one store's key, its words above the box. */
+.store-key { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--zb-border); }
+.store-key .what { display: flex; flex-direction: column; gap: 4px; }
+.store-key input { min-width: 14em; }

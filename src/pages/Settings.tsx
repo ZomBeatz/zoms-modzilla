@@ -4,6 +4,7 @@ import { getDevice, readUi, saveUi } from "../deck";
 import { AddToSteam } from "./AddToSteam";
 import { showDeckSetup } from "../DeckSetup";
 import { AiSettings } from "./AiSettings";
+import { StoreKeys } from "./StoreKeys";
 import { DiscordCard } from "../DiscordCard";
 import { api, isDesktop, openUrl, pickFile, pickFolder, pickSave, type LinkStatus, type Settings, type SystemReport } from "../api";
 import type { Ctx } from "../App";
@@ -38,6 +39,7 @@ const SECTIONS: [string, string][] = [
   ["set-account", "Account"],
   ["set-downloads", "Downloads"],
   ["set-storage", "Storage"],
+  ["set-stores", "Mod stores"],
   ["set-links", "Links and updates"],
   ["set-ai", "AI help"],
   ["set-deck", "Steam Deck"],
@@ -813,6 +815,10 @@ export function SettingsPage(ctx: Ctx) {
           </div>
         )}
 
+        </section>
+
+        <section id="set-stores" className="settings-group" aria-label="Mod stores">
+        <StoreKeys toast={ctx.toast} />
         </section>
 
         <section id="set-links" className="settings-group" aria-label="Links and updates">

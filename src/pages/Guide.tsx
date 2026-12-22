@@ -76,6 +76,27 @@ export const GUIDES: { id: string; title: string; body: (go: Ctx["go"]) => React
     ),
   },
   {
+    id: "stores",
+    title: "Thunderstore, GameBanana, mod.io and CurseForge",
+    body: (go) => (
+      <ul>
+        <li>
+          <b>Browse</b> has a switch for each store above a game's mods: Nexus Mods, Thunderstore (when it has the game), GameBanana, mod.io and CurseForge. Whatever you get goes into the same library and profiles.
+        </li>
+        <li>
+          Games that are only on Thunderstore (Lethal Company, R.E.P.O. and the like) are in <b>Games › Add a game</b>, next to Nexus Mods' games. Thunderstore needs no account, so they work without a Nexus Mods key.
+        </li>
+        <li>GameBanana needs no account either. The first time, pick which of its games is yours; it's remembered.</li>
+        <li>mod.io and CurseForge each need a key of your own: paste it in Settings › Mod stores. Some CurseForge mods are kept to CurseForge's own site and app by their makers; those show, but download there.</li>
+        <li>
+          <button className="btn sm ghost" onClick={() => go("browse")}>
+            Open Browse
+          </button>
+        </li>
+      </ul>
+    ),
+  },
+  {
     id: "not-showing",
     title: "My mods don't show up in the game",
     body: (go) => (

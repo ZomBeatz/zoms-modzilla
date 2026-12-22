@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-store-find-games"
+description = "Enables the store_find_games command without any pre-configured scope."
+commands.allow = ["store_find_games"]
+
+[[permission]]
+identifier = "deny-store-find-games"
+description = "Denies the store_find_games command without any pre-configured scope."
+commands.deny = ["store_find_games"]

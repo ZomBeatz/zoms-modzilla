@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.6
+
+**The AppImage updates itself: press Update now when a new version is out.**
+
+- **Update now:** when a newer Zom's Modzilla is out, the AppImage downloads it, checks that it really comes from ZomBeatz Media, and puts it in its own place, then offers Restart now.
+- **Only on your press:** nothing is downloaded or installed until you press Update now, and Settings › New versions still turns the check off.
+- **Your setup stays:** mods, profiles, settings and the download list are kept, and a copy added to Steam stays added, since the new version takes the same file's place.
+- **This version you download by hand** one last time; from here on, updating takes one press.
+- The .deb and .rpm still say when a new version is out, with a Download button.
+
 ## 0.0.5
 
 **Your mod list is on the first screen of a profile.**

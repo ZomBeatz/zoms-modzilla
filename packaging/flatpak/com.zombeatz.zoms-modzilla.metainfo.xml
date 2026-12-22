@@ -61,6 +61,11 @@
     <mediatype>x-scheme-handler/nxm</mediatype>
   </provides>
   <releases>
+    <release version="0.0.6" date="2026-12-22">
+      <description>
+        <p>The AppImage updates itself when you press Update now.</p>
+      </description>
+    </release>
     <release version="0.0.5" date="2026-12-21">
       <description>
         <p>Your mod list is on the first screen of a profile: its numbers on one line, its check as one summary line.</p>

@@ -29,7 +29,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgxQ0MyMDk5MkIwMDY5QjQKUldTMGFRQXJtU0RNZ1lPbklKS0tydndqbjA2TUpDS21wY1VWWFQzUzlzaHVjbWRWcnBJLzRBejcK",
       "requireSignedVersion": true,
       "endpoints": [
         "https://github.com/ZomBeatz/zoms-modzilla/releases/latest/download/latest.json"
@@ -52,7 +52,7 @@
       "icons/icon.png"
     ],
     "publisher": "ZomBeatz Media",
-    "copyright": "\u00a9 ZomBeatz Media",
+    "copyright": "© ZomBeatz Media",
     "license": "MIT",
     "linux": {
       "deb": {

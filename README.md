@@ -200,7 +200,7 @@ Flathub: `packaging/flatpak/` has the manifest, desktop file and metainfo, and h
 
 ### In-app updates (AppImage)
 
-The AppImage can replace itself with a newer one (Update now), once the project has a signing key. Without one, the app only says that a new version is out. The deb and rpm always do that.
+The AppImage replaces itself with a newer one when you press Update now: the new file is checked against the public key in `plugins.updater.pubkey` (`src-tauri/tauri.conf.json`) first. The deb and rpm only say that a new version is out. Releases are signed with the private half, from the repository's secrets; a tag without them fails, so no release goes out that the app couldn't install. To set the key up again:
 
 1. On your own computer, run `npx tauri signer generate -w ~/.tauri/zoms-modzilla.key` and choose a password. Keep the key file and its password somewhere safe: without them, people have to download the next version by hand.
 2. On GitHub, under Settings › Secrets and variables › Actions, add `TAURI_SIGNING_PRIVATE_KEY` (what's in `zoms-modzilla.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.

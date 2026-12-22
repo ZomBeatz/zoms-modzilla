@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { Card, Row } from "./settings/parts";
 
 const SERVICES: { id: string; label: string; provider: "anthropic" | "openai"; base: string; model: string; needsKey: boolean; hint: string }[] = [
   { id: "anthropic", label: "Claude (Anthropic)", provider: "anthropic", base: "", model: "claude-opus-5-5", needsKey: true, hint: "A key from platform.claude.com. Opus 5.5 is the most capable; Sonnet 5.5 and Haiku 5.5 cost less." },
@@ -47,16 +48,12 @@ export function AiSettings({ toast }: { toast: (t: string) => void }) {
     }
   };
   return (
-    <div className="panel">
-      <h2 className="h3">AI help {on ? <span className="pill accent">on</span> : <span className="pill">off</span>}</h2>
-      <p className="lead">
-        Optional. Ask an AI about a profile: why a game won't start, what a crash log means, which mod to blame. Zom's Modzilla gathers what it knows (the check, the game's logs, the last runs), takes out your home folder and names, shows it to you, and sends it only when you press Send. Bring any service: each has its own prices and privacy rules; one on this computer keeps everything here.
-      </p>
-      <label className="setting">
-        <span className="what">
-          <b>Service</b>
-          <span>{s.hint}</span>
-        </span>
+    <Card
+      id="ai"
+      title={<>Ask AI {on ? <span className="pill accent">On</span> : <span className="pill">Off</span>}</>}
+      note="Why a game won't start, what a crash log means, which mod to blame. Zom's Modzilla gathers what it knows about a profile, takes out your home folder and names, shows it to you, and sends it only when you press Send. Each service has its own prices and privacy rules; one on this computer keeps everything here."
+    >
+      <Row title="Service" hint={s.hint} label>
         <select
           value={svc}
           onChange={(e) => {
@@ -73,35 +70,24 @@ export function AiSettings({ toast }: { toast: (t: string) => void }) {
             </option>
           ))}
         </select>
-      </label>
+      </Row>
       {s.provider !== "anthropic" && (
-        <label className="setting">
-          <span className="what">
-            <b>Address</b>
-            <span>Has to start with https://, or be on this computer.</span>
-          </span>
+        <Row title="Address" hint="Has to start with https://, or be on this computer." label>
           <input value={base} onChange={(e) => setBase(e.target.value)} placeholder="https://…/v1" aria-label="AI service address" />
-        </label>
+        </Row>
       )}
-      <label className="setting">
-        <span className="what">
-          <b>Model</b>
-        </span>
-        <input list={s.provider === "anthropic" ? "claude-models" : undefined} value={model} onChange={(e) => setModel(e.target.value)} placeholder="model name" aria-label="AI model" />
+      <Row title="Model" hint="The model's name, as the service writes it." label>
+        <input list={s.provider === "anthropic" ? "claude-models" : undefined} value={model} onChange={(e) => setModel(e.target.value)} placeholder="Model name" aria-label="AI model" />
         <datalist id="claude-models">
           {CLAUDE_MODELS.map((m) => (
             <option key={m} value={m} />
           ))}
         </datalist>
-      </label>
-      <label className="setting">
-        <span className="what">
-          <b>Key</b>
-          <span>{status?.hasKey ? "A key is saved (kept in a file only you can read). Type a new one to replace it." : s.needsKey ? "Needed for this service." : "Only if the service asks for one."}</span>
-        </span>
-        <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={status?.hasKey ? "••••••••" : "paste the key"} aria-label="AI key" />
-      </label>
-      <div className="row gap-sm">
+      </Row>
+      <Row title="Key" hint={status?.hasKey ? "A key is saved, in a file only you can read. Type a new one to replace it." : s.needsKey ? "This service needs one. It's kept in a file only you can read." : "Only if the service asks for one."} label>
+        <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={status?.hasKey ? "••••••••" : "Paste the key"} aria-label="AI key" />
+      </Row>
+      <div className="set-foot">
         <button className="btn primary" disabled={!model.trim() || (s.provider !== "anthropic" && !base.trim()) || (s.needsKey && !key && !status?.hasKey)} onClick={() => void save()}>
           {on ? "Save" : "Turn on"}
         </button>
@@ -117,6 +103,6 @@ export function AiSettings({ toast }: { toast: (t: string) => void }) {
           </button>
         )}
       </div>
-    </div>
+    </Card>
   );
 }

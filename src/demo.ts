@@ -807,7 +807,7 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
         items: [
           { what: "Library folder", ok: true, detail: "Mods are kept in /home/alex/Games/Nexus Mods." },
           { what: "Steam", ok: true, detail: "2 Steam library folders searched for games." },
-          { what: "Nexus Mods links", ok: linksOurs, detail: linksOurs ? "The website's Mod manager download button opens Zom's Modzilla." : "Not set up yet: Settings > Nexus Mods links > Open them with Zom's Modzilla." },
+          { what: "Nexus Mods links", ok: linksOurs, detail: linksOurs ? "The website's Mod manager download button opens Zom's Modzilla." : "Not set up yet: Settings > Accounts > Website download buttons." },
           { what: "Tray icon", ok: true, detail: "Closing the window while downloading keeps it going in the tray." },
           { what: "Notifications", ok: true, detail: "Tells you when downloads finish in the background." },
           { what: "Rar files", ok: false, detail: "Mods packed as .rar can't be unpacked until bsdtar or unrar is installed (zip and 7z always can).", fix: "sudo apt install libarchive-tools" },
@@ -1047,7 +1047,7 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
       return r;
     }
     case "app_update":
-      // The demo is the newest version; Check now says so, as of now.
+      // The demo is the newest version; Check for updates says so, as of now.
       if (a.now) demoChecked = now();
       return { release: demoUpdate ? { version: demoNext, url: "https://github.com/ZomBeatz/zoms-modzilla/releases", notes: "**A pretend new version, to try Update now.**", appImage: null } : null, flatpak: false, version: __APP_VERSION__, canInstall: demoUpdate, checkedAt: demoChecked };
     case "app_update_install":

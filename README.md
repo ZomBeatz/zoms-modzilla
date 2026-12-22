@@ -88,7 +88,7 @@ Zom's Modzilla does what Vortex and Mod Organizer 2 do on Windows, made for Linu
 - **Your games**: Cover art for each one. Finds Nexus Mods games in every Steam library folder (native and Proton, Flatpak and Snap), and the Games page lists the folders it searched. Add others by hand, with their mod folder and start command.
 - **Mod installers**: Mods with an installer (FOMOD) show each step with its pictures; your choices are kept for the next version, and a collection's curator choices are used by themselves.
 - **Thunderstore too**: For 340+ games on Thunderstore (BepInEx, MelonLoader, Shimloader and more: Valheim, Lethal Company, R.E.P.O., Palworld …): search, get a mod with everything it needs, update all, and keep profiles made from mod packs up to date. No Overwolf. Thunderstore-only games are in Add game, no Nexus Mods key needed.
-- **GameBanana, mod.io and CurseForge**: Browse switches between every store for a game. GameBanana needs no account; mod.io and CurseForge each take a key of your own in Settings › Mod stores. Whatever you get goes into the same library and profiles.
+- **GameBanana, mod.io and CurseForge**: Browse switches between every store for a game. GameBanana needs no account; mod.io and CurseForge each take a key of your own in Settings › Accounts. Whatever you get goes into the same library and profiles.
 - **Bring your setup across**: Make a profile from a Mod Organizer 2 profile (nothing downloaded again, installer choices kept) or from an r2modman profile or profile code (its config files too).
 - **Each profile's own settings**: Mods' settings files (.ini, .cfg, .json …) are kept per profile, with an editor that turns them into switches and boxes.
 - **When a game won't start**: Notices a game that closes right after starting and shows what changed since it last ran fine; reads mod loaders' logs (SMAPI, script extenders, BepInEx, MelonLoader, UE4SS, REFramework, Cyber Engine Tweaks, RED4ext) and names the mod at fault; warns before Play when the same crash is coming; finds loaders a profile needs but doesn't have, mods packed a folder too deep, and the Proton launch options mod loaders need. **Play without mods** and **Find the problem mod** narrow it down.
@@ -169,7 +169,7 @@ Zom's Modzilla already turns off the WebKit setting that usually causes it. If i
 <details>
 <summary><b>Optional extras</b></summary>
 
-Zom's Modzilla runs without these, and **Settings > This computer** says what each adds and the command for your Linux:
+Zom's Modzilla runs without these, and **Settings > Troubleshooting** says what each adds and the command for your Linux:
 
 | For | Arch-based | Ubuntu, Debian, Mint | Fedora | openSUSE |
 |---|---|---|---|---|
@@ -195,7 +195,7 @@ cargo test --manifest-path src-tauri/Cargo.toml   # the queue, library and link 
 npm run bundle    # .deb, .rpm and .AppImage in src-tauri/target/release/bundle
 ```
 
-Flathub: `packaging/flatpak/` has the manifest, desktop file and metainfo, and how to make the offline dependency lists Flathub needs. Other installs tell you when a new version is out (Settings › New versions).
+Flathub: `packaging/flatpak/` has the manifest, desktop file and metainfo, and how to make the offline dependency lists Flathub needs. Other installs tell you when a new version is out (Settings › About and updates).
 
 ### Versions and releases
 
@@ -223,6 +223,6 @@ The next tagged release then has a `latest.json` and signature files. People nee
 
 ## Contact
 
-Bugs, ideas and game requests: **#modzilla-feedback** on the [ZomBeatz Discord](https://discord.zombeatzmedia.com) (or type `/bug` there). Include your device, the game, the Modzilla version (Settings › About), what happened, and the log from Settings › Logs if you can. You can also [open an issue](https://github.com/ZomBeatz/zoms-modzilla/issues) on GitHub.
+Bugs, ideas and game requests: **#modzilla-feedback** on the [ZomBeatz Discord](https://discord.zombeatzmedia.com) (or type `/bug` there). Include your device, the game, the Modzilla version (Settings › About and updates), what happened, and the log from Settings › Troubleshooting if you can. You can also [open an issue](https://github.com/ZomBeatz/zoms-modzilla/issues) on GitHub.
 
 Made by **ZomBeatz Media** · [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com)

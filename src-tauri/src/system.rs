@@ -1,6 +1,6 @@
 //! What this computer has for Zom's Modzilla, since Linux distros differ: the tray library, the
 //! notifier, a rar unpacker, xdg-mime for Nexus Mods links, Steam. Each optional piece is
-//! found before it's used, and Settings > This computer says how to add what's missing, with
+//! found before it's used, and Settings > Troubleshooting says how to add what's missing, with
 //! the command for the person's own distro.
 
 use serde::Serialize;
@@ -129,7 +129,7 @@ pub fn check(tray: bool, links: bool, steam_libraries: usize, library: &Path) ->
         Item {
             what: "Nexus Mods links".into(),
             ok: xdg && links,
-            detail: if !xdg { "xdg-mime is missing, so the website's Mod manager download button can't reach Zom's Modzilla.".into() } else if links { "The website's Mod manager download button opens Zom's Modzilla.".into() } else { "Not set up yet: Settings > Nexus Mods links > Open them with Zom's Modzilla.".into() },
+            detail: if !xdg { "xdg-mime is missing, so the website's Mod manager download button can't reach Zom's Modzilla.".into() } else if links { "The website's Mod manager download button opens Zom's Modzilla.".into() } else { "Not set up yet: Settings > Accounts > Website download buttons.".into() },
             fix: fix("links", xdg),
         },
         Item {
@@ -153,7 +153,7 @@ pub fn check(tray: bool, links: bool, steam_libraries: usize, library: &Path) ->
         Item {
             what: "Keyring".into(),
             ok: has_program("secret-tool"),
-            detail: if has_program("secret-tool") { "Your API key can be kept in the desktop keyring (Settings > Nexus Mods account).".into() } else { "secret-tool is missing, so the API key is kept in a file only you can read.".into() },
+            detail: if has_program("secret-tool") { "Your API key can be kept in the desktop keyring (Settings > Accounts).".into() } else { "secret-tool is missing, so the API key is kept in a file only you can read.".into() },
             fix: fix("keyring", has_program("secret-tool")),
         },
     ];

@@ -8,7 +8,7 @@ import { Cover, Hero } from "../art";
 import { fileLine, plural, when } from "../format";
 import { autoFix, profileProgress } from "../progress";
 import { factKey, isAdult, isGone, needersOf, softNote, useFacts } from "../facts";
-import { onShowProblems, onWantProfile, rememberProfile, rememberRecent, rememberedProfile, setTriedOff, takeWantedProfile, triedOff } from "../nav";
+import { onShowProblems, onWantProfile, rememberProfile, rememberRecent, rememberedProfile, setTriedOff, takeWantedProfile, triedOff, wantSetting } from "../nav";
 import { usePlayLabel } from "../GameStatus";
 import { bytes } from "../format";
 import { Confirm, Dialog, tidy } from "../ui";
@@ -1800,6 +1800,7 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
           onClose={() => setAsking(false)}
           onSetup={() => {
             setAsking(false);
+            wantSetting({ setting: "ai" });
             go("settings");
           }}
         />

@@ -4,10 +4,11 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Circle, X } from "lucide-react";
 import { api, type LinkStatus } from "./api";
+import { wantSetting } from "./nav";
 import type { Ctx } from "./App";
 
 const HIDDEN = "zoms-modzilla:setup-hidden";
-/** Settings > Show Getting started sets this, to show it even when every step is done. */
+/** Settings > General > Getting started sets this, to show it even when every step is done. */
 export const SHOW = "zoms-modzilla:setup-show";
 
 export function Setup({ overview, games, jobs, go, openAdd, toast, libraryVersion }: Ctx) {
@@ -39,7 +40,7 @@ export function Setup({ overview, games, jobs, go, openAdd, toast, libraryVersio
       done: overview.hasKey,
       title: "Connect your Nexus Mods account",
       text: "Paste your personal API key, from nexusmods.com > Settings > API keys. It stays on this computer.",
-      action: <button className="btn sm primary" onClick={() => go("settings")}>Add API key</button>,
+      action: <button className="btn sm primary" onClick={() => (wantSetting({ setting: "nexus" }), go("settings"))}>Add API key</button>,
     },
     {
       done: !!links?.ours,

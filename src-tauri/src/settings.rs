@@ -263,7 +263,7 @@ pub fn keyring_set(key: Option<&str>) -> Result<(), String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
     if !crate::system::has_program("secret-tool") {
-        return Err("The keyring needs secret-tool (the libsecret package). Settings > This computer has the command to install it.".into());
+        return Err("The keyring needs secret-tool (the libsecret package). Settings > Troubleshooting has the command to install it.".into());
     }
     match key {
         None => {

@@ -3,9 +3,10 @@
 // and reopen it, after asking.
 
 import { useEffect, useState } from "react";
-import { Gamepad2 } from "lucide-react";
 import { api } from "../api";
+import { SETTINGS } from "../settingsindex";
 import { Dialog } from "../ui";
+import { Row } from "./settings/parts";
 
 type Entry = Awaited<ReturnType<typeof api.steamEntry>>;
 
@@ -34,18 +35,16 @@ export function AddToSteam({ toast }: { toast: (t: string) => void }) {
     }
   };
   return (
-    <div className="add-steam">
-      <Gamepad2 size={20} color="var(--zb-accent)" />
-      <div className="grow small">
-        <b>{e.added ? "Zom's Modzilla is in your Steam library" : "Add Zom's Modzilla to Steam"}</b>
-        <div className="muted">
-          {e.added ? "Open it from Game Mode under Library › Non-Steam, with the controller. Add it again after moving the app to update where Steam looks." : "As a game in your library, with artwork, so Game Mode opens it full screen with the controller."}
-          {e.dev ? " This is a development build: Steam would start it from the build folder." : ""}
-        </div>
-      </div>
-      <button className={`btn sm${e.added ? "" : " primary"}`} disabled={busy} onClick={() => void add(false)}>
-        {busy ? "Adding…" : e.added ? "Add again" : "Add to Steam"}
-      </button>
+    <>
+      <Row
+        id="steam"
+        title={e.added ? "Zom's Modzilla is in your Steam library" : undefined}
+        hint={`${e.added ? "In Game Mode it's under Library › Non-Steam. If you move the app, add it again so Steam finds it." : SETTINGS.steam.hint}${e.dev ? " This is a development build: Steam would start it from the build folder." : ""}`}
+      >
+        <button className={`btn sm${e.added ? "" : " primary"}`} disabled={busy} onClick={() => void add(false)}>
+          {busy ? "Adding…" : e.added ? "Add again" : "Add to Steam"}
+        </button>
+      </Row>
       {ask && (
         <Dialog
           title="Steam is open"
@@ -65,6 +64,6 @@ export function AddToSteam({ toast }: { toast: (t: string) => void }) {
           <p className="muted small">Or close Steam yourself (Steam › Exit) and press Add to Steam again. A copy of Steam's list is kept beside it first.</p>
         </Dialog>
       )}
-    </div>
+    </>
   );
 }

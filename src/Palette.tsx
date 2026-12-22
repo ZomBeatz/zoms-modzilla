@@ -3,9 +3,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Gamepad2, Layers, Package, Search, Settings as Cog, Compass } from "lucide-react";
-import { api, type Game, type Profile, type StoredMod } from "./api";
+import { api, isDesktop, type Game, type Profile, type StoredMod } from "./api";
 import type { Page } from "./App";
-import { wantProfile } from "./nav";
+import { wantProfile, wantSetting } from "./nav";
+import { sectionLabel, SETTING_IDS, SETTINGS } from "./settingsindex";
 
 type Item = { key: string; label: string; hint: string; icon: React.ReactNode; run: () => void; words: string };
 
@@ -18,7 +19,6 @@ const PAGES: [Page, string, string][] = [
   ["activity", "Activity", "what needs fixing, what happened"],
   ["settings", "Settings", "downloads, account, this computer"],
 ];
-const SETTINGS = ["Nexus Mods account", "API key", "Download mode", "Speed limit", "Library folder", "Keep archives", "Adult content", "Request saver", "Start with computer", "nxm links", "Logs", "Theme", "Schedule", "Startup"];
 
 /** Words that all appear somewhere in `hay`, best first: name starts, then name contains. */
 export function score(q: string, label: string, words: string): number {
@@ -26,7 +26,8 @@ export function score(q: string, label: string, words: string): number {
   const l = label.toLowerCase();
   const all = `${l} ${words.toLowerCase()}`;
   if (!parts.every((p) => all.includes(p))) return -1;
-  return (l.startsWith(parts[0]) ? 3 : 0) + (parts.every((p) => l.includes(p)) ? 2 : 0) - l.length / 1000;
+  // Above 0 for any match, also one on the other words alone.
+  return 1 + (l.startsWith(parts[0]) ? 3 : 0) + (parts.every((p) => l.includes(p)) ? 2 : 0) - l.length / 1000;
 }
 
 export function Palette({ games, go, setGame, openAdd, onClose }: { games: Game[]; go: (p: Page, g?: string) => void; setGame: (g: string) => void; openAdd: () => void; onClose: () => void }) {
@@ -72,7 +73,17 @@ export function Palette({ games, go, setGame, openAdd, onClose }: { games: Game[
         }),
         words: `mod ${m.author ?? ""} ${m.modId} ${gameName(m.game)}`,
       })),
-      ...SETTINGS.map((s) => ({ key: `set:${s}`, label: s, hint: "Setting", icon: <Cog size={15} />, run: done(() => go("settings")), words: "setting settings option" })),
+      ...SETTING_IDS.filter((id) => isDesktop || !SETTINGS[id].desktop).map((id) => ({
+        key: `set:${id}`,
+        label: SETTINGS[id].title,
+        hint: `Settings › ${sectionLabel(SETTINGS[id].section)}`,
+        icon: <Cog size={15} />,
+        run: done(() => {
+          wantSetting({ setting: id });
+          go("settings");
+        }),
+        words: `setting settings option ${SETTINGS[id].words}`,
+      })),
     ];
   }, [games, profiles, mods]); // eslint-disable-line react-hooks/exhaustive-deps
 

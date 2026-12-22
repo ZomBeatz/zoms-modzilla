@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { Ctx } from "../App";
 import { PhoneSendButton } from "../PhoneSend";
 import { openUrl } from "../api";
+import { wantSetting } from "../nav";
 import { DiscordCard } from "../DiscordCard";
 
 const DOCS = "https://docs.zombeatzmedia.com/modzilla/";
@@ -38,7 +39,7 @@ export const GUIDES: { id: string; title: string; body: (go: Ctx["go"]) => React
           <li>Pick a game, get mods (Browse, or a collection), and make a profile. <b>Play</b> puts the profile's mods in and starts the game.</li>
           <li>Games on the SD card: keep their mods on the card too (Games › Keep its mods on its drive), so they're linked, not copied.</li>
         </ol>
-        <button className="btn sm" onClick={() => go("settings")}>
+        <button className="btn sm" onClick={() => (wantSetting({ setting: "nexus" }), go("settings"))}>
           Open Settings
         </button>
       </>
@@ -87,7 +88,7 @@ export const GUIDES: { id: string; title: string; body: (go: Ctx["go"]) => React
           Games that are only on Thunderstore (Lethal Company, R.E.P.O. and the like) are in <b>Games › Add a game</b>, next to Nexus Mods' games. Thunderstore needs no account, so they work without a Nexus Mods key.
         </li>
         <li>GameBanana needs no account either. The first time, pick which of its games is yours; it's remembered.</li>
-        <li>mod.io and CurseForge each need a key of your own: paste it in Settings › Mod stores. Some CurseForge mods are kept to CurseForge's own site and app by their makers; those show, but download there.</li>
+        <li>mod.io and CurseForge each need a key of your own: paste it in Settings › Accounts. Some CurseForge mods are kept to CurseForge's own site and app by their makers; those show, but download there.</li>
         <li>
           <button className="btn sm ghost" onClick={() => go("browse")}>
             Open Browse

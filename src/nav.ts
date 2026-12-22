@@ -1,3 +1,5 @@
+import type { SectionId, SettingId } from "./settingsindex";
+
 // A profile another page asked Profiles to open (the Activity page's "Open" buttons).
 let wanted: string | null = null;
 const wanters = new Set<() => void>();
@@ -97,4 +99,25 @@ export function onShowProblems(id: string, f: () => void) {
   look();
   problemWanters.add(look);
   return () => void problemWanters.delete(look);
+}
+
+/** A setting (or a whole section) another page asked Settings to open. */
+export type SettingTarget = { setting?: SettingId; section?: SectionId };
+let settingWanted: SettingTarget | null = null;
+const settingWanters = new Set<() => void>();
+export const wantSetting = (t: SettingTarget) => {
+  settingWanted = t;
+  settingWanters.forEach((w) => w());
+};
+export const peekWantedSetting = () => settingWanted;
+/** Hear, now or later, which setting to open. */
+export function onWantSetting(f: (t: SettingTarget) => void) {
+  const look = () => {
+    const t = settingWanted;
+    settingWanted = null;
+    if (t) f(t);
+  };
+  look();
+  settingWanters.add(look);
+  return () => void settingWanters.delete(look);
 }

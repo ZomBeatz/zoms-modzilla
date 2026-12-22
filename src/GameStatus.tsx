@@ -39,7 +39,7 @@ export function words(s: GameState, now: number): { short: string; long: string 
     case "stopped":
       return { short: "Play", long: `Closed after ${s.detail ?? "a while"}` };
     case "failed":
-      return { short: "Couldn't start", long: s.detail ?? "Something went wrong. Settings > Logs has the details." };
+      return { short: "Couldn't start", long: s.detail ?? "Something went wrong. Settings > Troubleshooting has the details." };
   }
 }
 

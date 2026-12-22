@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, Info, Search } from "lucide-react";
 import { api, fileUrl, openUrl, type Collection, type FileInfo, type ModInfo, type StoredMod } from "../api";
+import { wantSetting } from "../nav";
 import type { Ctx } from "../App";
 import { bytes, plural, when } from "../format";
 import { Dialog } from "../ui";
@@ -100,6 +101,7 @@ export function AddDialog({ overview, toast, go, onClose, initial }: Ctx & { onC
             className="btn primary"
             onClick={() => {
               onClose();
+              wantSetting({ setting: "nexus" });
               go("settings");
             }}
           >

@@ -75,7 +75,7 @@ export interface Overview {
   totalSpace?: number | null;
 }
 
-/** What this computer has for Zom's Modzilla (Settings > This computer). */
+/** What this computer has for Zom's Modzilla (Settings > Troubleshooting). */
 export interface SystemReport {
   distro: string;
   items: { what: string; ok: boolean; detail: string; fix?: string | null }[];
@@ -814,7 +814,7 @@ export const api = {
   openLogFolder: () => call<void>("log_open"),
   deleteProfile: (id: string) => call<void>("profile_delete", { id }),
   checkProfile: (id: string) => call<CheckReport>("profile_check", { id }),
-  /** Whether a newer version is out; `now` asks GitHub straight away (Check now). */
+  /** Whether a newer version is out; `now` asks GitHub straight away (Check for updates). */
   appUpdate: (now = false) => call<{ release?: { version: string; url: string; notes: string; appImage?: string | null } | null; flatpak: boolean; version: string; canInstall: boolean; checkedAt?: number | null; error?: string | null }>("app_update", { now }),
   /** Puts the new version in this AppImage's place; "update:progress" says how far it is (0 to 100). */
   appUpdateInstall: () => call<string>("app_update_install"),

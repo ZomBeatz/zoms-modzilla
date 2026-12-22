@@ -1,11 +1,12 @@
 // GameBanana, mod.io and CurseForge, for one game. The store's game is matched to yours by name
 // the first time (and can be changed); Get shows a mod's files and downloads the one you pick
 // into the library, and into a profile when one is picked. mod.io and CurseForge need a key of
-// your own (Settings › Mod stores); GameBanana needs nothing.
+// your own (Settings › Accounts); GameBanana needs nothing.
 
 import { useEffect, useRef, useState } from "react";
 import { Download, ExternalLink, Heart, KeyRound, Package, Search } from "lucide-react";
 import { api, openUrl, type Profile, type StoreFile, type StoreGame, type StoreId, type StoreInfo, type StoreMod } from "../api";
+import { wantSetting } from "../nav";
 import type { Page } from "../App";
 import { Dialog } from "../ui";
 import { bytes, plural, when } from "../format";
@@ -21,9 +22,9 @@ const LABELS: Record<StoreId, string> = { gamebanana: "GameBanana", modio: "mod.
 /** What a store asks for before it shows anything, in a sentence. */
 export function keyHelp(store: StoreId): string {
   return store === "modio"
-    ? "mod.io needs a key of your own: sign in at mod.io, open API Access and make a read-only key, then paste it in Settings › Mod stores. mod.io approves keys, which can take a little while."
+    ? "mod.io needs a key of your own: sign in at mod.io, open API Access and make a read-only key, then paste it in Settings › Accounts. mod.io approves keys, which can take a little while."
     : store === "curseforge"
-      ? "CurseForge needs an API key from CurseForge for Studios (CurseForge approves each one). Paste it in Settings › Mod stores."
+      ? "CurseForge needs an API key from CurseForge for Studios (CurseForge approves each one). Paste it in Settings › Accounts."
       : "";
 }
 
@@ -63,7 +64,7 @@ export function StoreBrowse({ store, game, gameName, adult, toast, go, onProfile
         <KeyRound size={32} />
         <p>{keyHelp(store)}</p>
         <div className="row gap-sm wrap">
-          <button className="btn primary" onClick={() => go("settings")}>
+          <button className="btn primary" onClick={() => (wantSetting({ setting: store === "curseforge" ? "curseforge" : "modio" }), go("settings"))}>
             Go to Settings
           </button>
           {info.keyPage && (

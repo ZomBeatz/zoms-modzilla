@@ -68,12 +68,12 @@ pub enum Ask {
     Never,
     /// At most once a day.
     Daily,
-    /// Now: the person pressed Check now.
+    /// Now: the person pressed Check for updates.
     Now,
 }
 
 /// A newer release than this one. The answer is kept, so the daily check asks GitHub at most once
-/// a day; an error is only said when the person asked (Check now).
+/// a day; an error is only said when the person asked (Check for updates).
 pub async fn check(http: &reqwest::Client, cache: &Path, ours: &str, ask: Ask) -> Result<Option<Release>, String> {
     let file = cache.join("release.json");
     let fresh = fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a < Duration::from_secs(86_400));

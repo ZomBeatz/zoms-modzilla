@@ -1019,7 +1019,7 @@ async fn diagnostics(app: State<'_, App>, path: String) -> Res<()> {
     fs::write(&path, text).map_err(|e| format!("Couldn't save the report: {e}"))
 }
 
-/// The end of the log, for Settings > Logs.
+/// The end of the log, for Settings > Troubleshooting.
 #[tauri::command]
 fn log_tail(lines: Option<usize>) -> String {
     log::tail(lines.unwrap_or(300).min(5000))
@@ -3062,7 +3062,7 @@ struct AppUpdate {
     can_install: bool,
     /// When GitHub was last asked (seconds since 1970).
     checked_at: Option<u64>,
-    /// Why Check now didn't get an answer.
+    /// Why Check for updates didn't get an answer.
     error: Option<String>,
 }
 
@@ -3072,7 +3072,7 @@ fn app_image() -> Option<PathBuf> {
 }
 
 /// Whether a newer Zom's Modzilla is out: asked at most once a day when the setting is on, and
-/// straight away for Check now (`now`), even with the setting off.
+/// straight away for Check for updates (`now`), even with the setting off.
 #[tauri::command]
 async fn app_update(handle: AppHandle, app: State<'_, App>, now: Option<bool>) -> Res<AppUpdate> {
     let flatpak = host::in_flatpak();

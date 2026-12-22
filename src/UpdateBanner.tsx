@@ -1,11 +1,12 @@
 // Newer versions of Zom's Modzilla: the banner when one is out (once per version), and the
-// Settings › New versions section with the version you have, Check now and Update now. Both use
+// Settings › About and updates row with the version you have, Check for updates and Update now. Both use
 // the same state, so pressing Update now in one shows its progress in the other.
 
 import { useEffect, useReducer } from "react";
 import { CheckCircle2, Download, RefreshCw, Sparkles, X } from "lucide-react";
 import { api, on, openUrl } from "./api";
 import { when } from "./format";
+import { Row } from "./pages/settings/parts";
 
 const SEEN = "zoms-modzilla:update-seen";
 
@@ -21,7 +22,7 @@ const set = (p: Partial<typeof state>) => {
 };
 let listening = false;
 
-function useUpdate() {
+export function useUpdate() {
   const [, render] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     subs.add(render);
@@ -36,7 +37,7 @@ function useUpdate() {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Asks whether there's a newer version: `now` asks GitHub straight away (Check now). */
+/** Asks whether there's a newer version: `now` asks GitHub straight away (Check for updates). */
 export async function checkUpdate(now: boolean) {
   if (state.checking) return;
   set({ checking: true, error: "" });
@@ -142,7 +143,7 @@ export function UpdateBanner() {
   );
 }
 
-/** Settings › New versions: the version you have, whether there's a newer one, Check now. */
+/** Settings › About and updates: the version you have, whether there's a newer one, and Check for updates. */
 export function VersionStatus({ version }: { version: string }) {
   const s = useUpdate();
   useEffect(() => {
@@ -151,39 +152,33 @@ export function VersionStatus({ version }: { version: string }) {
   const r = s.info?.release;
   const at = s.info?.checkedAt;
   return (
-    <div className="version-status">
-      <div className="row gap-sm wrap">
-        {r ? <Sparkles size={16} color="var(--zb-accent)" /> : at ? <CheckCircle2 size={16} color="var(--zb-ok)" /> : null}
-        <span className="grow">
-          <b>Zom's Modzilla {version}</b>
-          {" · "}
-          {s.info?.flatpak
-            ? "Flathub keeps it up to date."
-            : r
-              ? s.step === "ready"
-                ? `${r.version} is ready: restart to use it.`
-                : `${r.version} is out.`
-              : at
-                ? "You have the newest version."
-                : "Not checked yet."}
-          {at && !s.info?.flatpak && <span className="muted small"> Checked {when(at)}.</span>}
+    <Row
+      id="updates"
+      title={
+        <span className="set-icon">
+          {r ? <Sparkles size={16} color="var(--zb-accent)" /> : at ? <CheckCircle2 size={16} color="var(--zb-ok)" /> : null} Zom's Modzilla {version}
         </span>
-        {r && s.step !== "ready" && (
-          <button className="btn sm" onClick={() => void openUrl(r.url)}>
-            What's new
-          </button>
-        )}
-        <UpdateButtons primary />
-        {!s.info?.flatpak && s.step === null && (
-          <button className="btn sm" disabled={s.checking} onClick={() => void checkUpdate(true)}>
-            <RefreshCw size={13} className={s.checking ? "spin" : undefined} /> {s.checking ? "Checking…" : "Check now"}
-          </button>
-        )}
-      </div>
-      {s.error && <p className="err-text small">{s.error}</p>}
-      {r && !s.info?.canInstall && !s.info?.flatpak && (
-        <p className="muted small">This copy (a .deb, .rpm or a build of your own) can't replace itself: download the new version and install it over this one. Your mods and settings stay.</p>
+      }
+      hint={
+        <>
+          {s.info?.flatpak ? "Flathub keeps it up to date." : r ? (s.step === "ready" ? `${r.version} is ready: restart to use it.` : `${r.version} is out.`) : at ? "You have the newest version." : "Not checked yet."}
+          {at && !s.info?.flatpak && ` Checked ${when(at)}.`}
+          {r && !s.info?.canInstall && !s.info?.flatpak && " This copy (a .deb, .rpm or a build of your own) can't replace itself: download the new version and install it over this one. Your mods and settings stay."}
+        </>
+      }
+      below={s.error && <span className="err-text small">{s.error}</span>}
+    >
+      {r && s.step !== "ready" && (
+        <button className="btn sm" onClick={() => void openUrl(r.url)}>
+          What's new
+        </button>
       )}
-    </div>
+      <UpdateButtons primary />
+      {!s.info?.flatpak && s.step === null && (
+        <button className="btn sm" disabled={s.checking} onClick={() => void checkUpdate(true)}>
+          <RefreshCw size={13} className={s.checking ? "spin" : undefined} /> {s.checking ? "Checking…" : "Check for updates"}
+        </button>
+      )}
+    </Row>
   );
 }

@@ -468,7 +468,7 @@ async fn get_json(http: &reqwest::Client, store: Store, key: Option<&str>, addre
     let status = resp.status();
     if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
         return Err(if store.needs_key() {
-            format!("{} didn't accept your key. Check it in Settings › Mod stores.", store.label())
+            format!("{} didn't accept your key. Check it in Settings › Accounts.", store.label())
         } else {
             format!("{} said no ({status}).", store.label())
         });
@@ -486,7 +486,7 @@ fn key_for(store: Store, key: Option<&str>) -> Result<String, String> {
     if !store.needs_key() {
         return Ok(String::new());
     }
-    key.map(String::from).ok_or_else(|| format!("{} needs a key of your own: add it in Settings › Mod stores.", store.label()))
+    key.map(String::from).ok_or_else(|| format!("{} needs a key of your own: add it in Settings › Accounts.", store.label()))
 }
 
 /// Games on the store whose names match `q`.

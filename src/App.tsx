@@ -5,7 +5,7 @@ import { PadHints } from "./PadHints";
 import { DeckSetup } from "./DeckSetup";
 import { UpdateBanner } from "./UpdateBanner";
 import { Palette } from "./Palette";
-import { showProblems, wantProfile } from "./nav";
+import { showProblems, wantProfile, wantSetting } from "./nav";
 import { ToolOutput } from "./pages/GameTools";
 import { Guide } from "./pages/Guide";
 import { PhoneSend } from "./PhoneSend";
@@ -455,7 +455,7 @@ export default function App({ first }: { first: Overview }) {
         </div>
       </nav>
       {deck && <PadHints />}
-      <DeckSetup games={games} hasKey={overview.hasKey} toast={toast} goSettings={() => go("settings")} reloadGames={reloadGames} />
+      <DeckSetup games={games} hasKey={overview.hasKey} toast={toast} goSettings={() => (wantSetting({ setting: "nexus" }), go("settings"))} reloadGames={reloadGames} />
       <main className="main">
         <UpdateBanner />
         {!online && (

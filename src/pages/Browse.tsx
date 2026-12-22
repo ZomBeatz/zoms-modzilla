@@ -3,7 +3,7 @@ import { Compass, Download, ExternalLink, Heart, Package } from "lucide-react";
 import { api, modUrl, openUrl, type ModInfo, type StoreId, type TsGame } from "../api";
 import { ThunderstoreBrowse } from "./ThunderstoreBrowse";
 import { StoreBrowse } from "./StoreBrowse";
-import { wantProfile } from "../nav";
+import { wantProfile, wantSetting } from "../nav";
 import type { Ctx } from "../App";
 import { Hero } from "../art";
 import { when } from "../format";
@@ -179,7 +179,7 @@ export function Browse({ game: picked, games, overview, setOverview, openAdd, go
         <div className="empty">
           <Compass size={32} />
           <p>Add your Nexus Mods API key to browse mods.</p>
-          <button className="btn primary" onClick={() => go("settings")}>
+          <button className="btn primary" onClick={() => (wantSetting({ setting: "nexus" }), go("settings"))}>
             Go to Settings
           </button>
         </div>

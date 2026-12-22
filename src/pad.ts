@@ -175,7 +175,9 @@ function onKey(e: KeyboardEvent) {
   const el = document.activeElement;
   // In a text box, left and right edit; up and down leave it.
   if (typing(el) && (dir === "left" || dir === "right")) return;
-  if (el?.closest(".pal-search, .palette") && (dir === "up" || dir === "down")) return; // The finder moves its own list.
+  // The finder moves its own list. (Only the finder: the search boxes on Browse, Mod settings
+  // and tModLoader look like it but have no list of their own, so the D-pad has to leave them.)
+  if (el?.closest(".palette") && (dir === "up" || dir === "down")) return;
   e.preventDefault();
   move(dir);
 }

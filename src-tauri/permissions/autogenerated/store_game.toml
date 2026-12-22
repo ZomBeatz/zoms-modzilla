@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-store-game"
+description = "Enables the store_game command without any pre-configured scope."
+commands.allow = ["store_game"]
+
+[[permission]]
+identifier = "deny-store-game"
+description = "Denies the store_game command without any pre-configured scope."
+commands.deny = ["store_game"]

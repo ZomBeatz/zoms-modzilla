@@ -1,5 +1,17 @@
 # Changelog
 
+## Next version
+
+**More mod stores: GameBanana, mod.io and CurseForge next to Nexus Mods and Thunderstore, and Thunderstore games are easy to add.**
+
+- **Browse has a switch for every store:** Nexus Mods, Thunderstore, GameBanana, mod.io and CurseForge, and it remembers which one you used last for each game.
+- **Thunderstore games in Add game:** games Steam has installed that are on Thunderstore (R.E.P.O., Lethal Company and the like) are ready to add in one click, and the search covers Thunderstore too, with no Nexus Mods key needed.
+- **GameBanana needs no account;** mod.io and CurseForge each take a key of your own in the new Settings › Mod stores, kept in a file only you can read.
+- **Mods from every store go into the same library and profiles,** checked against the store's checksum where it gives one, and Get can put them straight into a profile.
+- CurseForge mods whose makers keep them to CurseForge's own site and app show, with a button to open them there.
+- Fixed on the Steam Deck: the D-pad couldn't leave the search box on Thunderstore's Browse, Mod settings and tModLoader.
+- A new Help guide covers the stores.
+
 ## 0.0.7
 
 **Settings shows your version, with Check now and Update now.**

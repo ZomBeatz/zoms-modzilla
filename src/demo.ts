@@ -461,6 +461,40 @@ const demoTml = {
 };
 
 // Made-up Thunderstore mods for the demo's Stardude Valley.
+/** Thunderstore's games in the demo (for Add game). */
+const DEMO_TS_GAMES = [
+  { label: "stardude-valley", name: "Stardude Valley", steam: null, supported: true },
+  { label: "puzzle-pond", name: "Puzzle Pond", steam: 9900008, supported: true },
+  { label: "lantern-cove", name: "Lantern Cove", steam: 9900011, supported: true },
+  { label: "godot-garden", name: "Godot Garden", steam: null, supported: false },
+];
+
+/** GameBanana, mod.io and CurseForge in the demo: made-up games and mods. */
+const demoKeys: Record<string, boolean> = { modio: false, curseforge: false };
+const demoLinks: Record<string, { id: number; name: string }> = {};
+const DEMO_STORE_GAMES: Record<string, { id: number; name: string }[]> = {
+  gamebanana: [
+    { id: 8801, name: "Cyberhunk 2088" },
+    { id: 8802, name: "Dungeon Delvers" },
+    { id: 8803, name: "Stardude Valley" },
+  ],
+  modio: [
+    { id: 501, name: "Dungeon Delvers" },
+    { id: 502, name: "Mech Mayhem" },
+  ],
+  curseforge: [
+    { id: 70001, name: "Stardude Valley" },
+    { id: 70002, name: "Frostrim: The Elder Moods" },
+  ],
+};
+const DEMO_STORE_MODS = [
+  { id: 1, name: "Neon Night Skins", author: "pixelmoth", summary: "Brighter signs and a pink sky for every district.", downloads: 48200, likes: 3100 },
+  { id: 2, name: "Quiet Footsteps", author: "lowkey", summary: "Footsteps you can hear without the whole street hearing them.", downloads: 9100, likes: 640 },
+  { id: 3, name: "Pocket Map", author: "tinycart", summary: "A smaller map that stays in the corner.", downloads: 15600, likes: 1200 },
+  { id: 4, name: "Bigger Backpack", author: "hoarder", summary: "Twice the room, same weight.", downloads: 77300, likes: 5400 },
+  { id: 5, name: "Gentle Rain", author: "cloudy", summary: "Softer rain sounds and slower storms.", downloads: 2300, likes: 210, blocked: true },
+];
+
 const DEMO_TS = [
   { fullName: "Pebble-BepInExPack", owner: "Pebble", name: "BepInExPack", description: "The mod loader, set up for Stardude Valley.", icon: "", version: "5.4.2100", downloads: 912_000, rating: 320, size: 2_400_000, url: "https://thunderstore.io/", deprecated: false, nsfw: false, modpack: false, categories: ["Libraries"], updated: "2026-11-02T10:00:00Z", needs: 0 },
   { fullName: "Mossy-Lantern_Paths", owner: "Mossy", name: "Lantern_Paths", description: "Lanterns light up the paths you walk most at night.", icon: "", version: "1.3.0", downloads: 48_200, rating: 210, size: 860_000, url: "https://thunderstore.io/", deprecated: false, nsfw: false, modpack: false, categories: ["Mods"], updated: "2026-11-18T10:00:00Z", needs: 1 },
@@ -739,6 +773,7 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
         installed: [
           { appId: 9900007, name: "Dungeon Delvers", path: "/mnt/games/SteamLibrary/steamapps/common/Dungeon Delvers" },
           { appId: 9900008, name: "Puzzle Pond", path: "/mnt/games/SteamLibrary/steamapps/common/Puzzle Pond" },
+          { appId: 9900011, name: "Lantern Cove", path: "/mnt/games/SteamLibrary/steamapps/common/Lantern Cove" },
         ],
       };
     case "steam_libraries":
@@ -1170,8 +1205,70 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
       profiles = [...profiles, p];
       return { added: ["BepInEx Pack", "Lantern Paths"], had: 0, missing: [], profile: p };
     }
-    case "ts_game":
-      return a.game === "stardudevalley" ? { community: "stardude-valley", name: "Stardude Valley", loader: "bepinex", supported: true } : null;
+    case "ts_game": {
+      if (a.game === "stardudevalley") return { community: "stardude-valley", name: "Stardude Valley", loader: "bepinex", supported: true };
+      const t = DEMO_TS_GAMES.find((x) => x.label === a.game || games.some((g) => g.domain === a.game && g.name === x.name));
+      return t ? { community: t.label, name: t.name, loader: t.supported ? "bepinex" : "godot", supported: t.supported } : null;
+    }
+    case "ts_games":
+      return structuredClone(DEMO_TS_GAMES);
+    case "stores_list":
+      return [
+        { id: "gamebanana", label: "GameBanana", needsKey: false, hasKey: false, keyPage: null },
+        { id: "modio", label: "mod.io", needsKey: true, hasKey: demoKeys.modio, keyPage: "https://mod.io/me/access" },
+        { id: "curseforge", label: "CurseForge", needsKey: true, hasKey: demoKeys.curseforge, keyPage: "https://console.curseforge.com/" },
+      ];
+    case "store_key_save": {
+      const k = a.key == null ? "" : String(a.key).trim();
+      if (/\s/.test(k)) throw new Error("That doesn't look like a key: paste just the key, with no spaces.");
+      demoKeys[String(a.store)] = !!k;
+      return call("stores_list");
+    }
+    case "store_find_games": {
+      const q = String(a.q ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      return (DEMO_STORE_GAMES[String(a.store)] ?? []).filter((g) => g.name.toLowerCase().replace(/[^a-z0-9]/g, "").includes(q));
+    }
+    case "store_game": {
+      const key = `${a.store}:${a.game}`;
+      if (demoLinks[key]) return demoLinks[key];
+      const name = games.find((g) => g.domain === a.game)?.name ?? "";
+      const hit = (DEMO_STORE_GAMES[String(a.store)] ?? []).find((g) => g.name === name);
+      if (hit) demoLinks[key] = hit;
+      return hit ?? null;
+    }
+    case "store_link": {
+      const key = `${a.store}:${a.game}`;
+      if (a.to) demoLinks[key] = a.to as { id: number; name: string };
+      else delete demoLinks[key];
+      return;
+    }
+    case "store_search": {
+      const words = String(a.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+      const all = DEMO_STORE_MODS.filter((m) => a.store === "curseforge" || !m.blocked).map((m) => ({
+        ...m,
+        picture: "",
+        updated: Math.floor(Date.now() / 1000) - m.id * 86400 * 9,
+        url: "",
+        adult: false,
+        blocked: !!m.blocked,
+      }));
+      const hits = all.filter((m) => words.every((w) => `${m.name} ${m.author} ${m.summary}`.toLowerCase().includes(w)));
+      const sorted = [...hits].sort((x, y) => (a.sort === "rating" ? y.likes - x.likes : a.sort === "new" ? y.updated - x.updated : y.downloads - x.downloads));
+      return { results: sorted, total: sorted.length };
+    }
+    case "store_files": {
+      const id = Number(a.modId);
+      const now = Math.floor(Date.now() / 1000);
+      return [
+        { id: id * 100 + 2, name: `mod-${id}-v1.2.zip`, version: "1.2", description: "Fixes the night colors.", size: 4_200_000, uploaded: now - 86400 * 3, blocked: false },
+        { id: id * 100 + 1, name: `mod-${id}-v1.1.zip`, version: "1.1", description: "", size: 4_100_000, uploaded: now - 86400 * 40, blocked: false },
+      ];
+    }
+    case "store_get": {
+      await new Promise((r) => setTimeout(r, 600));
+      const p = a.profile ? (profiles.find((x) => x.id === a.profile) ?? null) : null;
+      return { added: true, profile: p ? structuredClone(p) : null };
+    }
     case "ts_search": {
       const words = String(a.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
       const hits = DEMO_TS.filter((m) => words.every((w) => `${m.name} ${m.owner} ${m.description}`.toLowerCase().includes(w)));

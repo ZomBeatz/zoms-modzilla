@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Compass, Download, ExternalLink, Heart, Package } from "lucide-react";
-import { api, modUrl, openUrl, type ModInfo, type TsGame } from "../api";
+import { api, modUrl, openUrl, type ModInfo, type StoreId, type TsGame } from "../api";
 import { ThunderstoreBrowse } from "./ThunderstoreBrowse";
+import { StoreBrowse } from "./StoreBrowse";
 import { wantProfile } from "../nav";
 import type { Ctx } from "../App";
 import { Hero } from "../art";
@@ -20,7 +21,24 @@ const lists = new Map<string, { at: number; mods: ModInfo[] }>();
 
 const count = (n?: number | null) => (n == null ? "" : n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n));
 
-/** Nexus Mods' own lists for a game, with a way into each mod's files. */
+type Source = "nexus" | "ts" | StoreId;
+const OTHER: [StoreId, string][] = [
+  ["gamebanana", "GameBanana"],
+  ["modio", "mod.io"],
+  ["curseforge", "CurseForge"],
+];
+const SOURCE_KEY = (game: string) => `modzilla.browse-source.${game}`;
+
+/** Where mods for a game come from: the store picked last time for it, or the first that
+ * works (Nexus Mods with a key, then Thunderstore when it has the game, then GameBanana). */
+export function firstSource(saved: string | null, hasKey: boolean, onTs: boolean): Source {
+  const known = ["nexus", "ts", ...OTHER.map(([id]) => id)];
+  if (saved && known.includes(saved) && !(saved === "ts" && !onTs) && !(saved === "nexus" && !hasKey)) return saved as Source;
+  return hasKey ? "nexus" : onTs ? "ts" : "gamebanana";
+}
+
+/** A game's mods from every store Zom's Modzilla knows: Nexus Mods' own lists, Thunderstore,
+ * GameBanana, mod.io and CurseForge. */
 export function Browse({ game: picked, games, overview, setOverview, openAdd, go, toast }: Ctx) {
   // Browsing is always for one game: the picked one, or the first one with All games.
   const game = picked ?? games[0]?.domain ?? null;
@@ -32,17 +50,31 @@ export function Browse({ game: picked, games, overview, setOverview, openAdd, go
   const [asked, setAsked] = useState("");
   // Thunderstore, for games it has.
   const [ts, setTs] = useState<TsGame | null>(null);
-  const [source, setSource] = useState<"nexus" | "ts">("nexus");
+  const [source, setSourceNow] = useState<Source>("nexus");
+  const setSource = (s: Source) => {
+    setSourceNow(s);
+    if (game) localStorage.setItem(SOURCE_KEY(game), s);
+  };
   useEffect(() => {
     setTs(null);
     if (!game) return;
     let live = true;
-    api.tsGame(game).then((t) => live && setTs(t), () => {});
+    const saved = localStorage.getItem(SOURCE_KEY(game));
+    setSourceNow(firstSource(saved, overview.hasKey, false));
+    api.tsGame(game).then(
+      (t) => {
+        if (!live) return;
+        setTs(t);
+        setSourceNow(firstSource(saved, overview.hasKey, !!t));
+      },
+      () => {},
+    );
     return () => {
       live = false;
     };
-  }, [game]);
+  }, [game, overview.hasKey]);
   const onTs = source === "ts" && !!ts;
+  const other = OTHER.find(([id]) => id === source);
   const setSaver = async (on: boolean) => {
     try {
       setOverview(await api.saveSettings({ ...overview.settings, requestSaver: on }));
@@ -87,26 +119,50 @@ export function Browse({ game: picked, games, overview, setOverview, openAdd, go
     <div className="page">
       <div className="page-head">
         <h1>Browse</h1>
-        {game && (
+        {game && source === "nexus" && (
           <button className="btn" onClick={() => openUrl(`https://www.nexusmods.com/games/${game}/mods`)}>
             <ExternalLink size={15} /> Search on Nexus Mods
           </button>
         )}
       </div>
-      {game && ts && (
+      {game && (
         <div className="toolbar">
-          <div className="seg" role="tablist" aria-label="Where mods come from">
-            <button className={!onTs ? "active" : ""} onClick={() => setSource("nexus")}>
+          <div className="seg wrap" role="tablist" aria-label="Where mods come from">
+            <button role="tab" aria-selected={source === "nexus"} className={source === "nexus" ? "active" : ""} onClick={() => setSource("nexus")}>
               Nexus Mods
             </button>
-            <button className={onTs ? "active" : ""} onClick={() => setSource("ts")}>
-              Thunderstore
-            </button>
+            {ts && (
+              <button role="tab" aria-selected={onTs} className={onTs ? "active" : ""} onClick={() => setSource("ts")}>
+                Thunderstore
+              </button>
+            )}
+            {OTHER.map(([id, label]) => (
+              <button key={id} role="tab" aria-selected={source === id} className={source === id ? "active" : ""} onClick={() => setSource(id)}>
+                {label}
+              </button>
+            ))}
           </div>
           {onTs && !ts.supported && <span className="warn-text small">{ts.name} uses {ts.loader} on Thunderstore, which Zom's Modzilla can't put in yet: you can look, not get.</span>}
         </div>
       )}
-      {onTs && game ? (
+      {other && game ? (
+        <>
+          {g && <Hero domain={g.domain} name={g.name} />}
+          <StoreBrowse
+            key={`${other[0]}:${game}`}
+            store={other[0]}
+            game={game}
+            gameName={g?.name ?? game}
+            adult={(overview.settings.adultContent ?? "blur") as "show" | "blur" | "hide"}
+            toast={toast}
+            go={go}
+            onProfile={(p) => {
+              wantProfile(p.id);
+              go("profiles", p.game);
+            }}
+          />
+        </>
+      ) : onTs && game ? (
         <>
           {g && <Hero domain={g.domain} name={g.name} />}
           <ThunderstoreBrowse

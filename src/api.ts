@@ -500,6 +500,51 @@ export interface TsGame {
   supported: boolean;
 }
 
+/** A game on Thunderstore, as Add game lists it. */
+export interface TsListed {
+  label: string;
+  name: string;
+  steam: number | null;
+  supported: boolean;
+}
+
+/** The stores beyond Nexus Mods and Thunderstore. */
+export type StoreId = "gamebanana" | "modio" | "curseforge";
+export interface StoreInfo {
+  id: StoreId;
+  label: string;
+  needsKey: boolean;
+  hasKey: boolean;
+  keyPage: string | null;
+}
+export interface StoreGame {
+  id: number;
+  name: string;
+}
+export interface StoreMod {
+  id: number;
+  name: string;
+  author: string;
+  summary: string;
+  picture: string;
+  updated: number;
+  downloads: number;
+  likes: number;
+  url: string;
+  adult: boolean;
+  /** Its maker keeps its files to the store's own site and app. */
+  blocked: boolean;
+}
+export interface StoreFile {
+  id: number;
+  name: string;
+  version: string | null;
+  description: string;
+  size: number;
+  uploaded: number;
+  blocked: boolean;
+}
+
 /** A Thunderstore mod in search results. */
 export interface TsFound {
   fullName: string;
@@ -798,6 +843,15 @@ export const api = {
   r2Profiles: (game: string) => call<{ name: string; path: string }[]>("r2_profiles", { game }),
   r2Import: (game: string, code: string | null, folder: string | null) => call<{ added: string[]; had: number; missing: string[]; profile?: Profile | null }>("r2_import", { game, code, folder }),
   tsGame: (game: string) => call<TsGame | null>("ts_game", { game }),
+  tsGames: () => call<TsListed[]>("ts_games"),
+  stores: () => call<StoreInfo[]>("stores_list"),
+  saveStoreKey: (store: StoreId, key: string | null) => call<StoreInfo[]>("store_key_save", { store, key }),
+  storeFindGames: (store: StoreId, q: string) => call<StoreGame[]>("store_find_games", { store, q }),
+  storeGame: (store: StoreId, game: string) => call<StoreGame | null>("store_game", { store, game }),
+  storeLink: (store: StoreId, game: string, to: StoreGame | null) => call<void>("store_link", { store, game, to }),
+  storeSearch: (store: StoreId, game: string, q: string, sort: string, offset: number) => call<{ results: StoreMod[]; total: number }>("store_search", { store, game, q, sort, offset }),
+  storeFiles: (store: StoreId, game: string, modId: number) => call<StoreFile[]>("store_files", { store, game, modId }),
+  storeGet: (store: StoreId, game: string, item: StoreMod, fileId: number, profile: string | null) => call<{ added: boolean; profile: Profile | null }>("store_get", { store, game, item, fileId, profile }),
   tsSearch: (game: string, q: string, sort: string, offset: number) => call<{ results: TsFound[]; total: number }>("ts_search", { game, q, sort, offset }),
   tsAdd: (game: string, fullName: string, profile: string | null) => call<{ added: string[]; had: number; missing: string[]; profile?: Profile | null }>("ts_add", { game, fullName, profile }),
   mo2Look: (path: string) => call<Mo2Found>("mo2_look", { path }),

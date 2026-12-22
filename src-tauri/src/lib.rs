@@ -42,6 +42,7 @@ mod loot;
 mod log;
 mod modsettings;
 mod mo2;
+mod stores;
 mod thunderstore;
 mod tml;
 mod runs;
@@ -2295,6 +2296,151 @@ async fn ts_add(handle: AppHandle, app: State<'_, App>, game: String, full_name:
     Ok(TsAdded { added, had, missing, profile: made })
 }
 
+/// Every game on Thunderstore, for Add game (from the ecosystem file, kept a day).
+#[tauri::command]
+async fn ts_games(app: State<'_, App>) -> Res<Vec<thunderstore::TsListed>> {
+    thunderstore::all_games(app.nexus.http(), &app.cache_dir).await
+}
+
+// ---------- more mod stores: GameBanana, mod.io, CurseForge ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StoreInfo {
+    id: &'static str,
+    label: &'static str,
+    needs_key: bool,
+    has_key: bool,
+    key_page: Option<&'static str>,
+}
+
+fn store_of(s: &str) -> Res<stores::Store> {
+    stores::Store::parse(s).ok_or_else(|| "Zom's Modzilla doesn't know that store.".to_string())
+}
+
+fn store_infos(app: &App) -> Vec<StoreInfo> {
+    stores::ALL.iter().map(|st| StoreInfo { id: st.id(), label: st.label(), needs_key: st.needs_key(), has_key: stores::load_key(&app.config_dir, *st).is_some(), key_page: st.key_page() }).collect()
+}
+
+/// The stores beyond Nexus Mods and Thunderstore, and which have a key.
+#[tauri::command]
+fn stores_list(app: State<'_, App>) -> Res<Vec<StoreInfo>> {
+    Ok(store_infos(&app))
+}
+
+/// Keep (or, with nothing, forget) a store's key. It's never sent back to the page.
+#[tauri::command]
+fn store_key_save(app: State<'_, App>, store: String, key: Option<String>) -> Res<Vec<StoreInfo>> {
+    stores::save_key(&app.config_dir, store_of(&store)?, key.as_deref())?;
+    Ok(store_infos(&app))
+}
+
+fn store_game_of(app: &App, game: &str) -> Res<games::Game> {
+    list_games(app).into_iter().find(|g| g.domain == game).ok_or_else(|| "That game isn't on the Games page.".to_string())
+}
+
+/// Games on a store whose names match.
+#[tauri::command]
+async fn store_find_games(app: State<'_, App>, store: String, q: String) -> Res<Vec<stores::StoreGame>> {
+    let st = store_of(&store)?;
+    stores::find_games(app.nexus.http(), st, stores::load_key(&app.config_dir, st).as_deref(), &q).await
+}
+
+/// The store's game for one of yours: the one picked before, or one with the same name.
+#[tauri::command]
+async fn store_game(app: State<'_, App>, store: String, game: String) -> Res<Option<stores::StoreGame>> {
+    let st = store_of(&store)?;
+    if let Some(g) = stores::linked(&app.config_dir, st, &game) {
+        return Ok(Some(g));
+    }
+    let key = stores::load_key(&app.config_dir, st);
+    if st.needs_key() && key.is_none() {
+        return Ok(None);
+    }
+    let g = store_game_of(&app, &game)?;
+    let found = stores::find_games(app.nexus.http(), st, key.as_deref(), &g.name).await?;
+    let best = stores::best_match(&found, &g.name);
+    if let Some(b) = &best {
+        stores::set_link(&app.config_dir, st, &game, Some(b.clone()))?;
+    }
+    Ok(best)
+}
+
+/// Say which store game is yours (or, with nothing, forget it).
+#[tauri::command]
+fn store_link(app: State<'_, App>, store: String, game: String, to: Option<stores::StoreGame>) -> Res<()> {
+    let st = store_of(&store)?;
+    store_game_of(&app, &game)?;
+    stores::set_link(&app.config_dir, st, &game, to)
+}
+
+fn linked_of(app: &App, st: stores::Store, game: &str) -> Res<stores::StoreGame> {
+    stores::linked(&app.config_dir, st, game).ok_or_else(|| format!("Pick which game on {} this is first.", st.label()))
+}
+
+/// A page of a store's mods for one of your games.
+#[tauri::command]
+async fn store_search(app: State<'_, App>, store: String, game: String, q: String, sort: String, offset: usize) -> Res<stores::Found> {
+    let st = store_of(&store)?;
+    let sg = linked_of(&app, st, &game)?;
+    let mut found = stores::search(app.nexus.http(), st, stores::load_key(&app.config_dir, st).as_deref(), sg.id, &q, &sort, offset).await?;
+    if app.settings.lock().unwrap().adult_content == "hide" {
+        found.results.retain(|m| !m.adult);
+    }
+    Ok(found)
+}
+
+/// A store mod's files, newest first.
+#[tauri::command]
+async fn store_files(app: State<'_, App>, store: String, game: String, mod_id: u64) -> Res<Vec<stores::StoreFile>> {
+    let st = store_of(&store)?;
+    let sg = linked_of(&app, st, &game)?;
+    stores::files(app.nexus.http(), st, stores::load_key(&app.config_dir, st).as_deref(), sg.id, mod_id).await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StoreAdded {
+    /// Downloaded now (false: it was in the library already).
+    added: bool,
+    profile: Option<deploy::Profile>,
+}
+
+/// Download one of a store mod's files into the library, and into a profile when one is picked.
+/// The file is looked up again here, so only the store's own address is ever downloaded.
+#[tauri::command]
+async fn store_get(handle: AppHandle, app: State<'_, App>, store: String, game: String, item: stores::StoreMod, file_id: u64, profile: Option<String>) -> Res<StoreAdded> {
+    let st = store_of(&store)?;
+    let sg = linked_of(&app, st, &game)?;
+    let key = stores::load_key(&app.config_dir, st);
+    let list = stores::files(app.nexus.http(), st, key.as_deref(), sg.id, item.id).await?;
+    let f = list.into_iter().find(|f| f.id == file_id).ok_or("That file isn't there any more.")?;
+    // The name and picture come from the page; keep them tidy.
+    let item = stores::StoreMod { name: if item.name.trim().is_empty() { format!("{} mod {}", st.label(), item.id) } else { item.name.chars().take(200).collect() }, ..item };
+    let lib = lib_dir(&app);
+    let keep = app.settings.lock().unwrap().keep_archives;
+    let added = stores::fetch_into(app.nexus.http(), &lib, &game, st, &item, &f, keep, queue::now()).await?;
+    let _ = handle.emit("library:changed", 0);
+    let mut made = None;
+    if let Some(id) = profile {
+        let _turn = app.profiles.lock().await;
+        let mut all = profiles::load(&app.config_dir);
+        if let Some(p) = all.iter_mut().find(|p| p.id == id && p.game == game) {
+            let (mid, fid) = (st.mod_id(item.id), st.file_id(f.id));
+            match p.mods.iter_mut().find(|x| x.mod_id == mid) {
+                Some(x) => {
+                    x.file_id = fid;
+                    x.enabled = true;
+                }
+                None => p.mods.push(deploy::ProfileMod { mod_id: mid, file_id: fid, enabled: true }),
+            }
+            made = Some(p.clone());
+        }
+        profiles::save(&app.config_dir, &all)?;
+    }
+    Ok(StoreAdded { added, profile: made })
+}
+
 /// tModLoader's mods (from the Steam Workshop) and mod packs, when tModLoader is installed.
 #[tauri::command]
 async fn tml_state() -> Res<Option<tml::TmlState>> {
@@ -4314,6 +4460,15 @@ pub fn run() {
             ts_game,
             ts_search,
             ts_add,
+            ts_games,
+            stores_list,
+            store_key_save,
+            store_find_games,
+            store_game,
+            store_link,
+            store_search,
+            store_files,
+            store_get,
             tml_state,
             tml_set,
             tml_save_pack,

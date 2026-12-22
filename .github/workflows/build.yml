@@ -98,7 +98,27 @@ jobs:
           releaseName: "Zom's Modzilla ${{ github.ref_name }}"
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
+          # Its own latest.json misses files GitHub renamed ("Zom's" becomes "Zom.s"); the step below writes it.
+          includeUpdaterJson: false
           prerelease: ${{ contains(github.ref_name, '-') }}
+
+      # What the AppImage's Update now reads: this version, its notes, and the AppImage's
+      # address and signature. Always at releases/latest/download/latest.json.
+      - name: Update file for the app
+        if: github.ref_type == 'tag' && steps.updater.outputs.args != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NOTES: ${{ steps.notes.outputs.body }}
+        run: |
+          sig=$(cat src-tauri/target/release/bundle/appimage/*.AppImage.sig)
+          name=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name | select(endswith(".AppImage"))')
+          [ -n "$sig" ] && [ -n "$name" ] || { echo "::error::No signed AppImage in the release."; exit 1; }
+          jq -n --arg v "${GITHUB_REF_NAME#v}" --arg notes "$NOTES" --arg sig "$sig" \
+            --arg url "https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/$name" \
+            '{version: $v, notes: $notes, pub_date: (now | todate), platforms: {"linux-x86_64": {signature: $sig, url: $url}, "linux-x86_64-appimage": {signature: $sig, url: $url}}}' > latest.json
+          gh release upload "$GITHUB_REF_NAME" latest.json --clobber
 
       - uses: actions/upload-artifact@v6
         with:
@@ -123,12 +143,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          CONF=$(gh api "repos/$GH_REPO/contents/src-tauri/tauri.conf.json?ref=$GITHUB_REF_NAME" -H "accept: application/vnd.github.raw")
           if [ "$AUTO_PUBLISH" != "true" ]; then
             echo "::notice::$GITHUB_REF_NAME is ready as a draft. Publish it on the Releases page."
             exit 0
           fi
           files=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
-          for kind in AppImage deb rpm; do
+          kinds="AppImage deb rpm"
+          # With the updater's key in the app, the update file has to be there too.
+          [ -n "$(jq -r .plugins.updater.pubkey <<< "$CONF")" ] && kinds="$kinds json"
+          for kind in $kinds; do
             grep -q "\.$kind\$" <<< "$files" || { echo "::error::The draft has no .$kind file, so it stays a draft."; exit 1; }
           done
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then

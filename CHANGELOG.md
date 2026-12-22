@@ -1,8 +1,8 @@
 # Changelog
 
-## Next version
+## 0.0.8
 
-**More mod stores (GameBanana, mod.io and CurseForge), and a new Settings page you can search.**
+**Browse GameBanana, mod.io and CurseForge too, and search the rebuilt Settings page.**
 
 - **Browse has a switch for every store:** Nexus Mods, Thunderstore, GameBanana, mod.io and CurseForge, and it remembers which one you used last for each game.
 - **Settings is rebuilt:** nine short sections instead of one long page, with a search that opens the right section and lights up the setting you picked (press / to search).

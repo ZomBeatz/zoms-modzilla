@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**Sign in with Nexus Mods, and every mod store used the way its rules ask.**
+
+- **Sign in with Nexus Mods:** Settings › Accounts opens nexusmods.com, you allow Zom's Modzilla, and the key comes back by itself. It turns on once Nexus Mods registers the app; until then testers paste a personal API key under "For testers".
+- **CurseForge uses Zom's Modzilla's own key** once CurseForge approves it, with nothing to paste, as CurseForge's terms allow only one key per app. Until then CurseForge doesn't show, and a CurseForge key pasted in 0.0.8 isn't used.
+- **mod.io is credited** wherever its mods and files show, linked to mod.io, as its terms ask.
+- CurseForge downloads send the app's key to CurseForge's file host, which needs it since July 2026, and never follow a redirect to another site with it.
+
 ## 0.0.8
 
 **Browse GameBanana, mod.io and CurseForge too, and search the rebuilt Settings page.**

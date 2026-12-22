@@ -7,7 +7,7 @@ const sources = Object.values(import.meta.glob("./{UpdateBanner,pages/*,pages/se
 describe("settings", () => {
   it("has every listed setting on the page, so a search result always leads somewhere", () => {
     // The stores' keys take their id from the store.
-    const byStore = ["modio", "curseforge"];
+    const byStore = ["modio"];
     const missing = SETTING_IDS.filter((id) => !byStore.includes(id) && !sources.includes(`id="${id}"`) && !sources.includes(`id="set-${id}"`) && !sources.includes(`"${id}"}`));
     expect(missing).toEqual([]);
   });

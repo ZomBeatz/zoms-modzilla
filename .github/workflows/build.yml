@@ -90,6 +90,11 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Zom's Modzilla's own CurseForge key, once CurseForge approves it (a repository secret,
+          # never in the code). Without it, CurseForge simply doesn't show in the app.
+          MODZILLA_CURSEFORGE_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          # The sign-in name Nexus Mods gives the app, if it isn't in nexus_sso.rs yet.
+          MODZILLA_NEXUS_SLUG: ${{ vars.NEXUS_SSO_SLUG }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:

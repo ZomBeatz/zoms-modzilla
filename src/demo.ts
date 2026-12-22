@@ -208,6 +208,7 @@ let settings: Settings = {
   games: [{ domain: "stardudevalley", name: "Stardude Valley", path: "/home/alex/Games/stardude" }],
 };
 let hasKey = true;
+let demoSso: ReturnType<typeof setTimeout> | undefined;
 let linksOurs = false;
 let demoChecked = Math.floor(Date.now() / 1000) - 3 * 3600;
 /** With ?update in the address, a pretend newer version is out, to try Update now. */
@@ -371,6 +372,7 @@ const overview = (): Overview => ({
   version: __APP_VERSION__,
   freeSpace: 412_000_000_000,
   totalSpace: 1_000_000_000_000,
+  ssoReady: true,
 });
 
 function lookup(address: string) {
@@ -584,6 +586,17 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
       if (!String(a.key).trim()) throw new Error("Paste your API key from nexusmods.com > Settings > API keys.");
       hasKey = true;
       return overview();
+    case "nexus_sso_start":
+      // Pretend the person allows it on the website a moment later.
+      clearTimeout(demoSso);
+      demoSso = setTimeout(() => {
+        hasKey = true;
+        emit("nexus:signed-in", overview());
+      }, 2500);
+      return "https://www.nexusmods.com/sso?id=00000000-0000-4000-8000-000000000000&application=zoms-modzilla";
+    case "nexus_sso_cancel":
+      clearTimeout(demoSso);
+      return null;
     case "forget_api_key":
       hasKey = false;
       for (const j of jobs)
@@ -1214,13 +1227,15 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
       return structuredClone(DEMO_TS_GAMES);
     case "stores_list":
       return [
-        { id: "gamebanana", label: "GameBanana", needsKey: false, hasKey: false, keyPage: null },
-        { id: "modio", label: "mod.io", needsKey: true, hasKey: demoKeys.modio, keyPage: "https://mod.io/me/access" },
-        { id: "curseforge", label: "CurseForge", needsKey: true, hasKey: demoKeys.curseforge, keyPage: "https://console.curseforge.com/" },
+        { id: "gamebanana", label: "GameBanana", needsKey: false, ownKey: false, available: true, hasKey: false, keyPage: null },
+        { id: "modio", label: "mod.io", needsKey: true, ownKey: true, available: true, hasKey: demoKeys.modio, keyPage: "https://mod.io/me/access" },
+        // The demo pretends to be a build with Zom's Modzilla's approved CurseForge key.
+        { id: "curseforge", label: "CurseForge", needsKey: true, ownKey: false, available: true, hasKey: true, keyPage: null },
       ];
     case "store_key_save": {
       const k = a.key == null ? "" : String(a.key).trim();
       if (/\s/.test(k)) throw new Error("That doesn't look like a key: paste just the key, with no spaces.");
+      if (a.store === "curseforge") throw new Error("CurseForge works only with Zom's Modzilla's own approved key, so there's nothing to paste.");
       demoKeys[String(a.store)] = !!k;
       return call("stores_list");
     }

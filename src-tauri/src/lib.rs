@@ -47,6 +47,7 @@ mod thunderstore;
 mod tml;
 mod runs;
 mod nexus;
+mod nexus_sso;
 mod nxm;
 mod order;
 mod power;
@@ -107,7 +108,7 @@ impl App {
 
 type Res<T> = Result<T, String>;
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct Overview {
     settings: Settings,
@@ -121,6 +122,8 @@ struct Overview {
     free_space: Option<u64>,
     /// The size of the library's drive, in bytes.
     total_space: Option<u64>,
+    /// Signing in with Nexus Mods works (Nexus Mods has registered the app).
+    sso_ready: bool,
 }
 
 fn overview(app: &App) -> Overview {
@@ -131,7 +134,7 @@ fn overview(app: &App) -> Overview {
     let limits = app.nexus.limits.lock().unwrap().clone();
     let disk = settings::disk(&settings.library());
     let held = app.queue.held();
-    Overview { settings, has_key: app.nexus.has_key(), user, limits, version: nexus::APP_VERSION, held, free_space: disk.map(|d| d.0), total_space: disk.map(|d| d.1) }
+    Overview { settings, has_key: app.nexus.has_key(), user, limits, version: nexus::APP_VERSION, held, free_space: disk.map(|d| d.0), total_space: disk.map(|d| d.1), sso_ready: nexus_sso::slug().is_some_and(nexus_sso::good_slug) }
 }
 
 #[tauri::command]
@@ -191,6 +194,55 @@ fn forget_api_key(app: State<'_, App>) -> Res<Overview> {
     app.nexus.set_key(None);
     app.set_user(None);
     Ok(overview(&app))
+}
+
+/// Start signing in with Nexus Mods: connects to Nexus Mods' sign-in service and gives the page
+/// on nexusmods.com to open, where the person allows Zom's Modzilla. When they do, the key comes
+/// back here, is checked and kept like a pasted one, and `nexus:signed-in` (the overview) or
+/// `nexus:sign-in-failed` (why) goes to the page. The key itself never reaches the page.
+#[tauri::command]
+async fn nexus_sso_start(handle: AppHandle) -> Res<String> {
+    let slug = nexus_sso::slug().filter(|s| nexus_sso::good_slug(s)).ok_or("Signing in with Nexus Mods isn't ready yet: Nexus Mods hasn't registered Zom's Modzilla. For now, testers can paste a personal API key.")?;
+    let id = nexus_sso::new_id();
+    let page = nexus_sso::page_url(&id, slug);
+    let stop = nexus_sso::begin();
+    let (ready_tx, ready_rx) = tokio::sync::oneshot::channel::<()>();
+    let (fail_tx, fail_rx) = tokio::sync::oneshot::channel::<String>();
+    let h = handle.clone();
+    tauri::async_runtime::spawn(async move {
+        let got = nexus_sso::wait_for_key(nexus_sso::SOCKET, &id, stop.clone(), move || {
+            let _ = ready_tx.send(());
+        })
+        .await;
+        nexus_sso::finish(&stop);
+        let app = h.state::<App>();
+        match got {
+            Ok(key) => match use_key(&app, key).await {
+                Ok(o) => {
+                    let _ = h.emit("nexus:signed-in", o);
+                }
+                Err(e) => {
+                    let _ = h.emit("nexus:sign-in-failed", e);
+                }
+            },
+            // Before the page opened, the command itself says why; after, the page hears it.
+            Err(e) => {
+                if let Err(e) = fail_tx.send(e) {
+                    let _ = h.emit("nexus:sign-in-failed", e);
+                }
+            }
+        }
+    });
+    tokio::select! {
+        r = ready_rx => r.map(|_| page).map_err(|_| "Couldn't start signing in with Nexus Mods.".to_string()),
+        e = fail_rx => Err(e.unwrap_or_else(|_| "Couldn't start signing in with Nexus Mods.".to_string())),
+    }
+}
+
+/// Stop a sign-in that's waiting for the website.
+#[tauri::command]
+fn nexus_sso_cancel() {
+    nexus_sso::cancel();
 }
 
 /// Check the key and the account again (Premium can change).
@@ -2310,6 +2362,10 @@ struct StoreInfo {
     id: &'static str,
     label: &'static str,
     needs_key: bool,
+    /// A person pastes a key of their own (mod.io). CurseForge's key is the app's own.
+    own_key: bool,
+    /// This build can use it (CurseForge only with the app's approved key).
+    available: bool,
     has_key: bool,
     key_page: Option<&'static str>,
 }
@@ -2319,7 +2375,7 @@ fn store_of(s: &str) -> Res<stores::Store> {
 }
 
 fn store_infos(app: &App) -> Vec<StoreInfo> {
-    stores::ALL.iter().map(|st| StoreInfo { id: st.id(), label: st.label(), needs_key: st.needs_key(), has_key: stores::load_key(&app.config_dir, *st).is_some(), key_page: st.key_page() }).collect()
+    stores::ALL.iter().map(|st| StoreInfo { id: st.id(), label: st.label(), needs_key: st.needs_key(), own_key: st.own_key(), available: st.available(), has_key: stores::load_key(&app.config_dir, *st).is_some(), key_page: st.key_page() }).collect()
 }
 
 /// The stores beyond Nexus Mods and Thunderstore, and which have a key.
@@ -4352,6 +4408,8 @@ pub fn run() {
             get_overview,
             save_settings,
             set_api_key,
+            nexus_sso_start,
+            nexus_sso_cancel,
             forget_api_key,
             refresh_account,
             lookup_mod,

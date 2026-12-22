@@ -1,7 +1,9 @@
 // GameBanana, mod.io and CurseForge, for one game. The store's game is matched to yours by name
 // the first time (and can be changed); Get shows a mod's files and downloads the one you pick
-// into the library, and into a profile when one is picked. mod.io and CurseForge need a key of
-// your own (Settings › Accounts); GameBanana needs nothing.
+// into the library, and into a profile when one is picked. mod.io needs a key of your own
+// (Settings › Accounts) and its terms ask that mod.io's branding shows wherever its API is used,
+// so every list and file picker names and links the store. CurseForge works only in builds
+// with Zom's Modzilla's own approved key; GameBanana needs nothing.
 
 import { useEffect, useRef, useState } from "react";
 import { Download, ExternalLink, Heart, KeyRound, Package, Search } from "lucide-react";
@@ -18,14 +20,31 @@ const SORTS: [string, string][] = [
   ["new", "Just updated"],
 ];
 const LABELS: Record<StoreId, string> = { gamebanana: "GameBanana", modio: "mod.io", curseforge: "CurseForge" };
+const HOMES: Record<StoreId, string> = { gamebanana: "https://gamebanana.com", modio: "https://mod.io", curseforge: "https://www.curseforge.com" };
 
 /** What a store asks for before it shows anything, in a sentence. */
 export function keyHelp(store: StoreId): string {
   return store === "modio"
     ? "mod.io needs a key of your own: sign in at mod.io, open API Access and make a read-only key, then paste it in Settings › Accounts. mod.io approves keys, which can take a little while."
     : store === "curseforge"
-      ? "CurseForge needs an API key from CurseForge for Studios (CurseForge approves each one). Paste it in Settings › Accounts."
+      ? "CurseForge isn't in this build of Zom's Modzilla yet: it needs Zom's Modzilla's own key, which CurseForge approves."
       : "";
+}
+
+/** The store's name, linked to its site: whatever shows here came from it. */
+export function StoreCredit({ store, toast }: { store: StoreId; toast: (t: string) => void }) {
+  return (
+    <a
+      className="store-credit accent-link"
+      href={HOMES[store]}
+      onClick={(e) => {
+        e.preventDefault();
+        void openUrl(HOMES[store]).catch((err) => toast((err as Error).message));
+      }}
+    >
+      {LABELS[store]}
+    </a>
+  );
 }
 
 export function StoreBrowse({ store, game, gameName, adult, toast, go, onProfile }: { store: StoreId; game: string; gameName: string; adult: "show" | "blur" | "hide"; toast: (t: string) => void; go: (p: Page, game?: string) => void; onProfile: (p: Profile) => void }) {
@@ -41,7 +60,7 @@ export function StoreBrowse({ store, game, gameName, adult, toast, go, onProfile
         if (!live) return;
         const me = all.find((s) => s.id === store) ?? null;
         setInfo(me);
-        if (me && me.needsKey && !me.hasKey) return;
+        if (me && (me.available === false || (me.needsKey && !me.hasKey))) return;
         api.storeGame(store, game).then(
           (g) => live && setSg(g),
           (e) => {
@@ -58,13 +77,21 @@ export function StoreBrowse({ store, game, gameName, adult, toast, go, onProfile
     };
   }, [store, game]);
 
+  if (info && info.available === false) {
+    return (
+      <div className="empty">
+        <KeyRound size={32} />
+        <p>{keyHelp(store)}</p>
+      </div>
+    );
+  }
   if (info && info.needsKey && !info.hasKey) {
     return (
       <div className="empty">
         <KeyRound size={32} />
         <p>{keyHelp(store)}</p>
         <div className="row gap-sm wrap">
-          <button className="btn primary" onClick={() => (wantSetting({ setting: store === "curseforge" ? "curseforge" : "modio" }), go("settings"))}>
+          <button className="btn primary" onClick={() => (wantSetting({ setting: "modio" }), go("settings"))}>
             Go to Settings
           </button>
           {info.keyPage && (
@@ -197,7 +224,7 @@ function StoreMods({ store, game, sg, adult, toast, onProfile, onChange }: { sto
     <>
       <p className="muted small row gap-sm wrap">
         <span>
-          Mods from {label} for <b>{sg.name}</b>.
+          Mods from <StoreCredit store={store} toast={toast} /> for <b>{sg.name}</b>.
         </span>
         <button className="link-name accent-link small" onClick={() => void unlink()}>
           Not this game?
@@ -343,9 +370,14 @@ function FilePick({ store, game, item, profile, toast, onClose, onDone }: { stor
       title={`${item.name} on ${label}`}
       onClose={onClose}
       foot={
-        <button className="btn" onClick={onClose}>
-          Close
-        </button>
+        <>
+          <span className="muted small grow">
+            Files from <StoreCredit store={store} toast={toast} />
+          </span>
+          <button className="btn" onClick={onClose}>
+            Close
+          </button>
+        </>
       }
     >
       {profile && <p className="muted small">Get also puts it into “{profile.name}”.</p>}

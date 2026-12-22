@@ -1,5 +1,6 @@
-// Settings › Accounts: a key of your own for the mod stores that need one (mod.io, CurseForge).
-// A key is kept in its own file only you can read; the page only ever learns whether there is one.
+// Settings › Accounts: a key of your own for mod.io. CurseForge's terms allow only the app's own
+// key (built in when CurseForge approves it), so there's nothing to paste for it. A key is kept
+// in its own file only you can read; the page only ever learns whether there is one.
 
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
@@ -10,7 +11,6 @@ import { Card, Row } from "./settings/parts";
 /** Where each store's key comes from (said here, where it's pasted). */
 const FROM: Partial<Record<StoreId, string>> = {
   modio: "Sign in at mod.io, open API Access and make a read-only key. mod.io approves keys, which can take a little while.",
-  curseforge: "An API key from CurseForge for Studios, which approves each one.",
 };
 
 function KeyRow({ s, onSaved, toast }: { s: StoreInfo; onSaved: (all: StoreInfo[]) => void; toast: (t: string) => void }) {
@@ -65,9 +65,13 @@ export function StoreKeys({ toast }: { toast: (t: string) => void }) {
   useEffect(() => {
     api.stores().then(setStores, () => setStores([]));
   }, []);
+  const cf = stores?.find((s) => s.id === "curseforge");
+  const note = `Thunderstore and GameBanana work without an account. mod.io needs a key of your own, kept on this computer only. ${
+    cf?.available ? "CurseForge works with Zom's Modzilla's own key, so there's nothing to set up." : "CurseForge isn't in this build yet: it needs Zom's Modzilla's own key, which CurseForge approves."
+  }`;
   return (
-    <Card title="Other mod stores" note="Thunderstore and GameBanana work without an account. mod.io and CurseForge each need a key of your own, kept on this computer only.">
-      {stores?.filter((s) => s.needsKey).map((s) => <KeyRow key={s.id} s={s} onSaved={setStores} toast={toast} />)}
+    <Card title="Other mod stores" note={note}>
+      {stores?.filter((s) => s.needsKey && s.ownKey !== false).map((s) => <KeyRow key={s.id} s={s} onSaved={setStores} toast={toast} />)}
     </Card>
   );
 }

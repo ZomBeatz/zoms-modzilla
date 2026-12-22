@@ -29,12 +29,11 @@ export interface SettingInfo {
 const define = <T extends Record<string, SettingInfo>>(t: T) => t as Record<keyof T, SettingInfo>;
 
 export const SETTINGS = define({
-  nexus: { section: "accounts", title: "Nexus Mods account and API key", hint: "Your personal API key signs you in. It stays on this computer.", words: "api key login log in sign out premium free token requests user remove" },
+  nexus: { section: "accounts", title: "Nexus Mods account and API key", hint: "Sign in with Nexus Mods. The key it gives stays on this computer.", words: "api key login log in sign in sign out sso premium free token requests user remove" },
   keyring: { section: "accounts", title: "Keep the key in my desktop keyring", hint: "In KDE Wallet or GNOME Keyring instead of a file only you can read. It may ask to be unlocked when Zom's Modzilla starts.", words: "password wallet secret security api", desktop: true },
   saver: { section: "accounts", title: "Request saver", hint: "Browse waits for a click before it asks Nexus Mods for anything, so you use fewer of your daily requests.", words: "api limit rate browse quota" },
   links: { section: "accounts", title: "Website download buttons", hint: "Lets Mod manager download on nexusmods.com send files here, even when the app is closed.", words: "nxm nexus mods links vortex browser handler default mod manager" },
   modio: { section: "accounts", title: "mod.io key", hint: "Lets Browse show mods from mod.io.", words: "mod stores store api modio" },
-  curseforge: { section: "accounts", title: "CurseForge key", hint: "Lets Browse show mods from CurseForge.", words: "mod stores store api curse forge" },
 
   mode: { section: "downloads", title: "How files download", hint: "Match my account means several at once with Premium and one at a time with a free account, whose speed is shared anyway.", words: "download mode sequential concurrent parallel queue several one at a time" },
   atOnce: { section: "downloads", title: "Downloads at once", hint: "How many files download at the same time, from 1 to 8.", words: "concurrent parallel simultaneous slots max number" },

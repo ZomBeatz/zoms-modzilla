@@ -5,12 +5,17 @@
 //!
 //! - **GameBanana** is open: no account or key.
 //! - **mod.io** needs a key of your own (mod.io › your account › API Access). mod.io approves
-//!   keys, and its terms ask that it's named wherever its mods are shown.
-//! - **CurseForge** needs an API key from CurseForge for Studios. A mod's maker can keep its
-//!   files to CurseForge's own site and app: those show, but can't be downloaded here.
+//!   keys, and its API terms ask that mod.io's branding shows wherever its API is used (the
+//!   page credits it on Browse and in the file picker).
+//! - **CurseForge** gives one API key per app, which may not be shared, so a person can't paste
+//!   one of their own: CurseForge is only on in builds made with Zom's Modzilla's own approved
+//!   key (`MODZILLA_CURSEFORGE_KEY` at build time, from a GitHub secret, never in the code).
+//!   Without it CurseForge doesn't show at all. A mod's maker can keep its files to
+//!   CurseForge's own site and app: those show, but can't be downloaded here. Since July 2026
+//!   CurseForge's file host wants the key on downloads too, so it's sent there (and only there).
 //!
-//! Keys live in their own files only you can read (`modio-key`, `curseforge-key`), never in
-//! settings or the page. Which store game goes with which of your games is kept in
+//! The mod.io key lives in its own file only you can read (`modio-key`), never in settings or
+//! the page. Which store game goes with which of your games is kept in
 //! `store-games.json`. Mods from these stores get numbers far above Nexus Mods' (each store its
 //! own range), so they're never looked up on Nexus Mods or put in a Nexus Mods pack.
 
@@ -58,12 +63,19 @@ impl Store {
     pub fn needs_key(self) -> bool {
         self != Store::GameBanana
     }
+    /// Whether a person pastes a key of their own (mod.io only; CurseForge's key is the app's).
+    pub fn own_key(self) -> bool {
+        self == Store::ModIo
+    }
+    /// Whether this build can use the store at all (CurseForge needs the app's approved key).
+    pub fn available(self) -> bool {
+        self != Store::CurseForge || built_in_key(self).is_some()
+    }
     /// Where a person gets a key for it.
     pub fn key_page(self) -> Option<&'static str> {
         match self {
-            Store::GameBanana => None,
             Store::ModIo => Some("https://mod.io/me/access"),
-            Store::CurseForge => Some("https://console.curseforge.com/"),
+            Store::GameBanana | Store::CurseForge => None,
         }
     }
     /// This store's mods' library numbers start here (above Thunderstore's).
@@ -106,9 +118,22 @@ impl Store {
 
 // ---------- keys ----------
 
+/// The app's own key for a store, built in when the app is built (CurseForge only).
+pub fn built_in_key(store: Store) -> Option<&'static str> {
+    match store {
+        Store::CurseForge => option_env!("MODZILLA_CURSEFORGE_KEY").map(str::trim).filter(|k| !k.is_empty()),
+        _ => None,
+    }
+}
+
 pub fn load_key(dir: &Path, store: Store) -> Option<String> {
     if !store.needs_key() {
         return None;
+    }
+    if !store.own_key() {
+        // A CurseForge key someone pasted in an older version is never used: CurseForge's terms
+        // allow only the app's own key.
+        return built_in_key(store).map(String::from);
     }
     fs::read_to_string(dir.join(store.key_file())).ok().map(|k| k.trim().to_string()).filter(|k| !k.is_empty())
 }
@@ -116,6 +141,9 @@ pub fn load_key(dir: &Path, store: Store) -> Option<String> {
 pub fn save_key(dir: &Path, store: Store, key: Option<&str>) -> Result<(), String> {
     if !store.needs_key() {
         return Err(format!("{} doesn't need a key.", store.label()));
+    }
+    if !store.own_key() {
+        return Err(format!("{} works only with Zom's Modzilla's own approved key, so there's nothing to paste.", store.label()));
     }
     let p = dir.join(store.key_file());
     match key.map(str::trim).filter(|k| !k.is_empty()) {
@@ -467,7 +495,9 @@ async fn get_json(http: &reqwest::Client, store: Store, key: Option<&str>, addre
     let resp = r.send().await.map_err(|e| format!("Couldn't reach {}: {e}", store.label()))?;
     let status = resp.status();
     if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-        return Err(if store.needs_key() {
+        return Err(if store == Store::CurseForge {
+            "CurseForge didn't accept Zom's Modzilla's key. Update Zom's Modzilla, or tell us on Discord.".to_string()
+        } else if store.needs_key() {
             format!("{} didn't accept your key. Check it in Settings › Accounts.", store.label())
         } else {
             format!("{} said no ({status}).", store.label())
@@ -485,6 +515,9 @@ async fn get_json(http: &reqwest::Client, store: Store, key: Option<&str>, addre
 fn key_for(store: Store, key: Option<&str>) -> Result<String, String> {
     if !store.needs_key() {
         return Ok(String::new());
+    }
+    if !store.own_key() {
+        return key.map(String::from).ok_or_else(|| format!("{} isn't available in this build of Zom's Modzilla.", store.label()));
     }
     key.map(String::from).ok_or_else(|| format!("{} needs a key of your own: add it in Settings › Accounts.", store.label()))
 }
@@ -583,6 +616,24 @@ pub async fn files(http: &reqwest::Client, store: Store, key: Option<&str>, game
 
 // ---------- into the library ----------
 
+/// A client that follows redirects only to the store's own file hosts.
+fn download_client(store: Store) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent(crate::nexus::user_agent())
+        .connect_timeout(std::time::Duration::from_secs(20))
+        .redirect(reqwest::redirect::Policy::custom(move |a| {
+            if a.previous().len() > 10 {
+                a.error("too many redirects")
+            } else if store.allowed_download(a.url().as_str()) {
+                a.follow()
+            } else {
+                a.stop()
+            }
+        }))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
 /// Most a single file from these stores may be (they're mods, not games).
 const MAX_FILE: u64 = 16 * 1024 * 1024 * 1024;
 
@@ -602,7 +653,13 @@ pub async fn fetch_into(http: &reqwest::Client, lib: &Path, game: &str, store: S
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     library::ensure_space(&dir, f.size.saturating_mul(3), &format!("downloading {}", m.name))?;
     let part = dir.join(format!(".{}.part", f.id));
-    let mut r = http.get(&f.url).send().await.map_err(|e| format!("Couldn't download {}: {e}", m.name))?;
+    let mut r = match (store, built_in_key(store)) {
+        // CurseForge's file host wants the app's key. It goes only to CurseForge's own hosts:
+        // a redirect anywhere else stops (and is refused just below) before the key is sent on.
+        (Store::CurseForge, Some(key)) => download_client(store)?.get(&f.url).header("x-api-key", key).send().await,
+        _ => http.get(&f.url).send().await,
+    }
+    .map_err(|e| format!("Couldn't download {}: {e}", m.name))?;
     // A redirect may only land on the store's own file hosts.
     if !store.allowed_download(r.url().as_str()) {
         return Err(format!("{} sent the download somewhere unexpected.", store.label()));
@@ -831,6 +888,25 @@ mod tests {
         assert_eq!(fs::metadata(d.path().join("modio-key")).unwrap().permissions().mode() & 0o777, 0o600);
         save_key(d.path(), Store::ModIo, None).unwrap();
         assert_eq!(load_key(d.path(), Store::ModIo), None);
+    }
+
+    #[test]
+    fn curseforge_uses_only_the_apps_own_key() {
+        let d = tempfile::tempdir().unwrap();
+        // A key pasted in an older version is left alone but never used.
+        fs::write(d.path().join("curseforge-key"), "someones-own-key").unwrap();
+        assert!(save_key(d.path(), Store::CurseForge, Some("abc")).is_err());
+        assert!(!Store::CurseForge.own_key() && Store::ModIo.own_key());
+        assert_eq!(Store::CurseForge.key_page(), None);
+        // These tests are built without the app's key, so CurseForge is off.
+        assert_eq!(built_in_key(Store::CurseForge), option_env!("MODZILLA_CURSEFORGE_KEY").map(str::trim).filter(|k| !k.is_empty()));
+        if built_in_key(Store::CurseForge).is_none() {
+            assert_eq!(load_key(d.path(), Store::CurseForge), None);
+            assert!(!Store::CurseForge.available());
+            assert!(key_for(Store::CurseForge, None).unwrap_err().contains("isn't available"));
+        }
+        assert!(Store::GameBanana.available() && Store::ModIo.available());
+        assert_eq!(built_in_key(Store::ModIo), None);
     }
 
     #[test]

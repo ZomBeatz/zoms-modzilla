@@ -37,7 +37,7 @@
    | **Fedora, Nobara, openSUSE** | `.rpm` | Open it with your software installer. |
    | **Steam Deck, Arch, CachyOS, Bazzite, anything else** | `.AppImage` | Right-click > **Properties** > allow running it as a program, then open it. |
 
-2. **Open Zom's Modzilla.** *Getting started* at the top walks you through it: connect your Nexus Mods account (your personal API key, which stays on your computer), let the website's **Mod manager download** buttons open the app, and find your games.
+2. **Open Zom's Modzilla.** *Getting started* at the top walks you through it: connect your Nexus Mods account (sign in on nexusmods.com; the key it gives stays on your computer), let the website's **Mod manager download** buttons open the app, and find your games.
 3. **Make a profile and press Play.** The profile's mods go into the game, the game's own files are kept aside, and the game starts. **Take mods out** puts it back as it came.
 
 On a **Steam Deck**, open it once in Desktop Mode: a short setup adds it to Steam with its artwork, so it opens in Game Mode with the controller. You can sign in by scanning a QR code with your phone instead of typing.
@@ -88,7 +88,7 @@ Zom's Modzilla does what Vortex and Mod Organizer 2 do on Windows, made for Linu
 - **Your games**: Cover art for each one. Finds Nexus Mods games in every Steam library folder (native and Proton, Flatpak and Snap), and the Games page lists the folders it searched. Add others by hand, with their mod folder and start command.
 - **Mod installers**: Mods with an installer (FOMOD) show each step with its pictures; your choices are kept for the next version, and a collection's curator choices are used by themselves.
 - **Thunderstore too**: For 340+ games on Thunderstore (BepInEx, MelonLoader, Shimloader and more: Valheim, Lethal Company, R.E.P.O., Palworld …): search, get a mod with everything it needs, update all, and keep profiles made from mod packs up to date. No Overwolf. Thunderstore-only games are in Add game, no Nexus Mods key needed.
-- **GameBanana, mod.io and CurseForge**: Browse switches between every store for a game. GameBanana needs no account; mod.io and CurseForge each take a key of your own in Settings › Accounts. Whatever you get goes into the same library and profiles.
+- **GameBanana, mod.io and CurseForge**: Browse switches between every store for a game. GameBanana needs no account; mod.io takes a key of your own in Settings › Accounts (and is credited wherever its mods show, as its terms ask); CurseForge uses Zom's Modzilla's own key once CurseForge approves it, and doesn't show until then. Whatever you get goes into the same library and profiles.
 - **Bring your setup across**: Make a profile from a Mod Organizer 2 profile (nothing downloaded again, installer choices kept) or from an r2modman profile or profile code (its config files too).
 - **Each profile's own settings**: Mods' settings files (.ini, .cfg, .json …) are kept per profile, with an editor that turns them into switches and boxes.
 - **When a game won't start**: Notices a game that closes right after starting and shows what changed since it last ran fine; reads mod loaders' logs (SMAPI, script extenders, BepInEx, MelonLoader, UE4SS, REFramework, Cyber Engine Tweaks, RED4ext) and names the mod at fault; warns before Play when the same crash is coming; finds loaders a profile needs but doesn't have, mods packed a folder too deep, and the Proton launch options mod loaders need. **Play without mods** and **Find the problem mod** narrow it down.
@@ -156,7 +156,7 @@ Yes. Mod Organizer 2 profiles come across with their installer choices (nothing 
 | How each Play went | `~/.local/share/com.zombeatz.zoms-modzilla/runs/<profile>.json` |
 | The AI service's key (if you set one) | `~/.config/com.zombeatz.zoms-modzilla/ai-key` (only you can read it) |
 | Thunderstore's lists | `~/.cache/com.zombeatz.zoms-modzilla/thunderstore` (fetched at most once an hour) |
-| mod.io and CurseForge keys (if you set them) | `~/.config/com.zombeatz.zoms-modzilla/modio-key` and `curseforge-key` (only you can read them) |
+| mod.io key (if you set it) | `~/.config/com.zombeatz.zoms-modzilla/modio-key` (only you can read it) |
 | Which store game is which of yours | `~/.config/com.zombeatz.zoms-modzilla/store-games.json` |
 </details>
 

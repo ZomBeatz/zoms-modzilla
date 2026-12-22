@@ -39,8 +39,8 @@ export function Setup({ overview, games, jobs, go, openAdd, toast, libraryVersio
     {
       done: overview.hasKey,
       title: "Connect your Nexus Mods account",
-      text: "Paste your personal API key, from nexusmods.com > Settings > API keys. It stays on this computer.",
-      action: <button className="btn sm primary" onClick={() => (wantSetting({ setting: "nexus" }), go("settings"))}>Add API key</button>,
+      text: overview.ssoReady ? "Sign in on nexusmods.com and allow Zom's Modzilla. The key it gives stays on this computer." : "Testers: paste a personal API key from nexusmods.com > Settings > API keys. It stays on this computer.",
+      action: <button className="btn sm primary" onClick={() => (wantSetting({ setting: "nexus" }), go("settings"))}>{overview.ssoReady ? "Sign in" : "Add API key"}</button>,
     },
     {
       done: !!links?.ours,

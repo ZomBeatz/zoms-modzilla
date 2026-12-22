@@ -30,9 +30,10 @@ const OTHER: [StoreId, string][] = [
 const SOURCE_KEY = (game: string) => `modzilla.browse-source.${game}`;
 
 /** Where mods for a game come from: the store picked last time for it, or the first that
- * works (Nexus Mods with a key, then Thunderstore when it has the game, then GameBanana). */
-export function firstSource(saved: string | null, hasKey: boolean, onTs: boolean): Source {
-  const known = ["nexus", "ts", ...OTHER.map(([id]) => id)];
+ * works (Nexus Mods with a key, then Thunderstore when it has the game, then GameBanana).
+ * `off` lists stores this build can't use (CurseForge without the app's approved key). */
+export function firstSource(saved: string | null, hasKey: boolean, onTs: boolean, off: string[] = []): Source {
+  const known = ["nexus", "ts", ...OTHER.map(([id]) => id).filter((id) => !off.includes(id))];
   if (saved && known.includes(saved) && !(saved === "ts" && !onTs) && !(saved === "nexus" && !hasKey)) return saved as Source;
   return hasKey ? "nexus" : onTs ? "ts" : "gamebanana";
 }
@@ -51,6 +52,14 @@ export function Browse({ game: picked, games, overview, setOverview, openAdd, go
   // Thunderstore, for games it has.
   const [ts, setTs] = useState<TsGame | null>(null);
   const [source, setSourceNow] = useState<Source>("nexus");
+  // Stores this build can't use (CurseForge needs Zom's Modzilla's own approved key).
+  const [off, setOff] = useState<StoreId[]>([]);
+  useEffect(() => {
+    api.stores().then(
+      (all) => setOff(all.filter((s) => s.available === false).map((s) => s.id)),
+      () => {},
+    );
+  }, []);
   const setSource = (s: Source) => {
     setSourceNow(s);
     if (game) localStorage.setItem(SOURCE_KEY(game), s);
@@ -60,21 +69,22 @@ export function Browse({ game: picked, games, overview, setOverview, openAdd, go
     if (!game) return;
     let live = true;
     const saved = localStorage.getItem(SOURCE_KEY(game));
-    setSourceNow(firstSource(saved, overview.hasKey, false));
+    setSourceNow(firstSource(saved, overview.hasKey, false, off));
     api.tsGame(game).then(
       (t) => {
         if (!live) return;
         setTs(t);
-        setSourceNow(firstSource(saved, overview.hasKey, !!t));
+        setSourceNow(firstSource(saved, overview.hasKey, !!t, off));
       },
       () => {},
     );
     return () => {
       live = false;
     };
-  }, [game, overview.hasKey]);
+  }, [game, overview.hasKey, off]);
   const onTs = source === "ts" && !!ts;
-  const other = OTHER.find(([id]) => id === source);
+  const offered = OTHER.filter(([id]) => !off.includes(id));
+  const other = offered.find(([id]) => id === source);
   const setSaver = async (on: boolean) => {
     try {
       setOverview(await api.saveSettings({ ...overview.settings, requestSaver: on }));
@@ -136,7 +146,7 @@ export function Browse({ game: picked, games, overview, setOverview, openAdd, go
                 Thunderstore
               </button>
             )}
-            {OTHER.map(([id, label]) => (
+            {offered.map(([id, label]) => (
               <button key={id} role="tab" aria-selected={source === id} className={source === id ? "active" : ""} onClick={() => setSource(id)}>
                 {label}
               </button>

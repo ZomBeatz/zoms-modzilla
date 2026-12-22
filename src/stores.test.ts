@@ -48,4 +48,9 @@ describe("which store Browse opens on", () => {
     expect(firstSource(null, false, false)).toBe("gamebanana");
     expect(firstSource("somewhere", true, false)).toBe("nexus");
   });
+  it("skips a store this build can't use", () => {
+    expect(firstSource("curseforge", true, false, ["curseforge"])).toBe("nexus");
+    expect(firstSource("curseforge", false, false, ["curseforge"])).toBe("gamebanana");
+    expect(firstSource("curseforge", true, false)).toBe("curseforge");
+  });
 });

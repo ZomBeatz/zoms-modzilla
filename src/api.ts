@@ -73,6 +73,8 @@ export interface Overview {
   /** Free space and size of the library's drive, in bytes. */
   freeSpace?: number | null;
   totalSpace?: number | null;
+  /** Signing in with Nexus Mods works (Nexus Mods has registered the app). */
+  ssoReady?: boolean;
 }
 
 /** What this computer has for Zom's Modzilla (Settings > Troubleshooting). */
@@ -514,6 +516,10 @@ export interface StoreInfo {
   id: StoreId;
   label: string;
   needsKey: boolean;
+  /** A key of your own is pasted in Settings (mod.io). CurseForge's key is the app's own. */
+  ownKey?: boolean;
+  /** This build can use it (CurseForge only with Zom's Modzilla's approved key). */
+  available?: boolean;
   hasKey: boolean;
   keyPage: string | null;
 }
@@ -736,6 +742,10 @@ export const api = {
   overview: () => call<Overview>("get_overview"),
   saveSettings: (settings: Settings) => call<Overview>("save_settings", { settings }),
   setApiKey: (key: string) => call<Overview>("set_api_key", { key }),
+  /** Start signing in with Nexus Mods: gives the nexusmods.com page to open. The result comes as
+   * `nexus:signed-in` (the overview) or `nexus:sign-in-failed` (why). */
+  nexusSignIn: () => call<string>("nexus_sso_start"),
+  nexusSignInCancel: () => call<void>("nexus_sso_cancel"),
   forgetApiKey: () => call<Overview>("forget_api_key"),
   refreshAccount: () => call<Overview>("refresh_account"),
   lookupMod: (address: string) => call<{ mod: ModInfo; files: FileInfo[] }>("lookup_mod", { address }),

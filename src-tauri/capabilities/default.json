@@ -13,6 +13,8 @@
     "allow-get-overview",
     "allow-save-settings",
     "allow-set-api-key",
+    "allow-nexus-sso-start",
+    "allow-nexus-sso-cancel",
     "allow-forget-api-key",
     "allow-refresh-account",
     "allow-lookup-mod",

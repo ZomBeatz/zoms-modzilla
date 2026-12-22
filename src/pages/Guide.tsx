@@ -34,7 +34,7 @@ export const GUIDES: { id: string; title: string; body: (go: Ctx["go"]) => React
             In Desktop Mode, open Zom's Modzilla once and press <b>Add to Steam</b> (Settings › Steam Deck). From then on it's in your library in Game Mode, with its artwork.
           </li>
           <li>
-            Sign in: paste your API key from nexusmods.com › Settings › API keys in <b>Settings</b>. On a Deck, the easiest way is in Desktop Mode, with copy and paste.
+            Sign in: <b>Settings › Accounts › Sign in with Nexus Mods</b> opens nexusmods.com, where you allow Zom's Modzilla, and the key comes back by itself. While Nexus Mods hasn't registered the app yet, testers paste a personal API key there instead (on a Deck, easiest in Desktop Mode, with copy and paste).
           </li>
           <li>Pick a game, get mods (Browse, or a collection), and make a profile. <b>Play</b> puts the profile's mods in and starts the game.</li>
           <li>Games on the SD card: keep their mods on the card too (Games › Keep its mods on its drive), so they're linked, not copied.</li>
@@ -88,7 +88,7 @@ export const GUIDES: { id: string; title: string; body: (go: Ctx["go"]) => React
           Games that are only on Thunderstore (Lethal Company, R.E.P.O. and the like) are in <b>Games › Add a game</b>, next to Nexus Mods' games. Thunderstore needs no account, so they work without a Nexus Mods key.
         </li>
         <li>GameBanana needs no account either. The first time, pick which of its games is yours; it's remembered.</li>
-        <li>mod.io and CurseForge each need a key of your own: paste it in Settings › Accounts. Some CurseForge mods are kept to CurseForge's own site and app by their makers; those show, but download there.</li>
+        <li>mod.io needs a key of your own: paste it in Settings › Accounts. CurseForge works with Zom's Modzilla's own key once CurseForge approves it, with nothing to set up; until then it doesn't show. Some CurseForge mods are kept to CurseForge's own site and app by their makers; those show, but download there.</li>
         <li>
           <button className="btn sm ghost" onClick={() => go("browse")}>
             Open Browse

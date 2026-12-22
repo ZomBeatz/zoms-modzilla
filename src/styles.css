@@ -865,3 +865,11 @@ input[type="checkbox"].switch:checked { background: var(--zb-accent); border-col
   .set-row .secret { flex-wrap: wrap; }
   .set-row .secret input { flex: 1 0 100%; }
 }
+
+/* Settings › Accounts: signing in with Nexus Mods, and the testers' pasted key under it. */
+.sign-in { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.tester-key { margin-top: 8px; }
+.tester-key summary { cursor: pointer; }
+.tester-key p { margin: 6px 0; }
+/* Browse: the store a list comes from, named as its terms ask. */
+.store-credit { display: inline-flex; align-items: center; gap: 4px; }

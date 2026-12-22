@@ -9,6 +9,8 @@ const COMMANDS: &[&str] = &[
     "get_overview",
     "save_settings",
     "set_api_key",
+    "nexus_sso_start",
+    "nexus_sso_cancel",
     "forget_api_key",
     "refresh_account",
     "lookup_mod",

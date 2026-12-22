@@ -10,6 +10,7 @@ import type { Ctx } from "../App";
 import { bytes } from "../format";
 import { Confirm, DiskBar, Stepper } from "../ui";
 import { LIMITS } from "./Downloads";
+import { VersionStatus } from "../UpdateBanner";
 
 type Theme = "system" | "light" | "dark";
 
@@ -821,18 +822,17 @@ export function SettingsPage(ctx: Ctx) {
 
         {isDesktop && <Logs {...ctx} />}
 
-        {isDesktop && (
-          <div className="panel">
+        <div className="panel" id="set-versions">
             <h2 className="h3">New versions</h2>
+            <VersionStatus version={overview.version} />
             <label className="setting" style={{ cursor: "pointer" }}>
               <input type="checkbox" checked={overview.settings.checkAppUpdates !== false} onChange={(e) => void save({ checkAppUpdates: e.target.checked })} />
               <span className="what">
                 <b>Tell me when a newer Zom's Modzilla is out</b>
-                <span>Asks GitHub once a day (only the app's name and version go with it). Nothing is installed until you press a button.</span>
+                <span>Asks GitHub once a day (only the app's name and version go with it). Check now asks straight away. Nothing is installed until you press Update now.</span>
               </span>
             </label>
           </div>
-        )}
 
         {isDesktop && <BackupPanel {...ctx} />}
 

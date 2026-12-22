@@ -769,7 +769,8 @@ export const api = {
   openLogFolder: () => call<void>("log_open"),
   deleteProfile: (id: string) => call<void>("profile_delete", { id }),
   checkProfile: (id: string) => call<CheckReport>("profile_check", { id }),
-  appUpdate: () => call<{ release?: { version: string; url: string; notes: string; appImage?: string | null } | null; flatpak: boolean; version: string; canInstall: boolean }>("app_update"),
+  /** Whether a newer version is out; `now` asks GitHub straight away (Check now). */
+  appUpdate: (now = false) => call<{ release?: { version: string; url: string; notes: string; appImage?: string | null } | null; flatpak: boolean; version: string; canInstall: boolean; checkedAt?: number | null; error?: string | null }>("app_update", { now }),
   /** Puts the new version in this AppImage's place; "update:progress" says how far it is (0 to 100). */
   appUpdateInstall: () => call<string>("app_update_install"),
   appRestart: () => call<void>("app_restart"),

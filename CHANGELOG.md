@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.7
+
+**Settings shows your version, with Check now and Update now.**
+
+- **New versions in Settings:** it says which version you have and whether it's the newest, and when it last asked GitHub.
+- **Check now** asks straight away instead of waiting for the daily check, and works even with the daily check off.
+- **Update now** is there too when a new version is out, with its progress and Restart now, the same as on the banner.
+- **Fixed: updates for the AppImage.** 0.0.6's release was missing the file Update now reads; every release has it from now on, so 0.0.6 can update to this one.
+- The online demo has a pretend newer version to try: add ?update to its address.
+
 ## 0.0.6
 
 **The AppImage updates itself: press Update now when a new version is out.**

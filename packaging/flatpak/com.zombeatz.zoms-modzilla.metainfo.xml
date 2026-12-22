@@ -61,6 +61,11 @@
     <mediatype>x-scheme-handler/nxm</mediatype>
   </provides>
   <releases>
+    <release version="0.0.7" date="2026-12-22">
+      <description>
+        <p>Settings shows your version, with Check now and Update now.</p>
+      </description>
+    </release>
     <release version="0.0.6" date="2026-12-22">
       <description>
         <p>The AppImage updates itself when you press Update now.</p>

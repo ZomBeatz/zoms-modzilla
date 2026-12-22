@@ -457,7 +457,7 @@ export default function App({ first }: { first: Overview }) {
       {deck && <PadHints />}
       <DeckSetup games={games} hasKey={overview.hasKey} toast={toast} goSettings={() => go("settings")} reloadGames={reloadGames} />
       <main className="main">
-        {isDesktop && <UpdateBanner />}
+        <UpdateBanner />
         {!online && (
           <div className="banner warn">
             <b>You're offline.</b> Your library, profiles and Play still work. Browse, update checks and downloads wait for the connection.

@@ -61,20 +61,47 @@ pub fn from_github(v: &serde_json::Value) -> Option<Release> {
     })
 }
 
-/// A newer release than this one, asked about at most once a day (the answer is kept).
-pub async fn check(http: &reqwest::Client, cache: &Path, ours: &str) -> Option<Release> {
+/// How much asking GitHub is allowed.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Ask {
+    /// Only what was found last time (the daily check is off).
+    Never,
+    /// At most once a day.
+    Daily,
+    /// Now: the person pressed Check now.
+    Now,
+}
+
+/// A newer release than this one. The answer is kept, so the daily check asks GitHub at most once
+/// a day; an error is only said when the person asked (Check now).
+pub async fn check(http: &reqwest::Client, cache: &Path, ours: &str, ask: Ask) -> Result<Option<Release>, String> {
     let file = cache.join("release.json");
     let fresh = fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a < Duration::from_secs(86_400));
-    let found: Option<Release> = if fresh {
-        fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok())
+    let found: Option<Release> = if ask == Ask::Never || (ask == Ask::Daily && fresh) {
+        fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).flatten()
     } else {
-        let r = http.get(format!("https://api.github.com/repos/{REPO}/releases/latest")).header("accept", "application/vnd.github+json").timeout(Duration::from_secs(20)).send().await.ok()?;
-        let found = if r.status().is_success() { r.json::<serde_json::Value>().await.ok().and_then(|v| from_github(&v)) } else { None };
+        let r = http
+            .get(format!("https://api.github.com/repos/{REPO}/releases/latest"))
+            .header("accept", "application/vnd.github+json")
+            .timeout(Duration::from_secs(20))
+            .send()
+            .await
+            .map_err(|_| "Couldn't reach GitHub. Check your internet connection, then try again.".to_string())?;
+        if !r.status().is_success() {
+            return Err(format!("GitHub answered with an error ({}). Try again in a few minutes.", r.status().as_u16()));
+        }
+        let found = r.json::<serde_json::Value>().await.ok().and_then(|v| from_github(&v));
         let _ = fs::create_dir_all(cache);
         let _ = fs::write(&file, serde_json::to_vec(&found).unwrap_or_default());
         found
     };
-    found.filter(|r| newer(&r.version, ours))
+    Ok(found.filter(|r| newer(&r.version, ours)))
+}
+
+/// When GitHub was last asked (seconds since 1970), if ever.
+pub fn checked_at(cache: &Path) -> Option<u64> {
+    let t = fs::metadata(cache.join("release.json")).and_then(|m| m.modified()).ok()?;
+    t.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs())
 }
 
 #[cfg(test)]

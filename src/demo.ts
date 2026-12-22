@@ -209,6 +209,10 @@ let settings: Settings = {
 };
 let hasKey = true;
 let linksOurs = false;
+let demoChecked = Math.floor(Date.now() / 1000) - 3 * 3600;
+/** With ?update in the address, a pretend newer version is out, to try Update now. */
+const demoUpdate = typeof location !== "undefined" && new URLSearchParams(location.search).has("update");
+const demoNext = __APP_VERSION__.replace(/(\d+)$/, (n) => String(Number(n) + 1));
 
 const games: Game[] = [
   { domain: "cyberhunk2088", name: "Cyberhunk 2088", path: "/home/alex/.local/share/Steam/steamapps/common/Cyberhunk 2088", source: "steam", steamAppId: 9900001, protonPrefix: "/home/alex/.local/share/Steam/steamapps/compatdata/9900001/pfx", modFolder: "", freeSpace: 182_000_000_000, totalSpace: 1_000_000_000_000 },
@@ -1008,9 +1012,17 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
       return r;
     }
     case "app_update":
-      return { release: null, flatpak: false, version: __APP_VERSION__, canInstall: false };
+      // The demo is the newest version; Check now says so, as of now.
+      if (a.now) demoChecked = now();
+      return { release: demoUpdate ? { version: demoNext, url: "https://github.com/ZomBeatz/zoms-modzilla/releases", notes: "**A pretend new version, to try Update now.**", appImage: null } : null, flatpak: false, version: __APP_VERSION__, canInstall: demoUpdate, checkedAt: demoChecked };
     case "app_update_install":
-      throw new Error("The demo is always the newest version.");
+      if (!demoUpdate) throw new Error("The demo is always the newest version.");
+      // A pretend download, in steps.
+      for (let p = 10; p <= 100; p += 10) {
+        await new Promise((r) => setTimeout(r, 250));
+        emit("update:progress", p);
+      }
+      return demoNext;
     case "app_restart":
       return null;
     case "loot_sort":

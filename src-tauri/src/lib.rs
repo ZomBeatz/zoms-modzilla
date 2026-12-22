@@ -2914,6 +2914,10 @@ struct AppUpdate {
     version: String,
     /// This AppImage can put the new version in its own place (`app_update_install`).
     can_install: bool,
+    /// When GitHub was last asked (seconds since 1970).
+    checked_at: Option<u64>,
+    /// Why Check now didn't get an answer.
+    error: Option<String>,
 }
 
 /// The AppImage this runs from.
@@ -2921,14 +2925,23 @@ fn app_image() -> Option<PathBuf> {
     std::env::var_os("APPIMAGE").map(PathBuf::from)
 }
 
-/// Whether a newer Zom's Modzilla is out (asked at most once a day, when the setting is on).
+/// Whether a newer Zom's Modzilla is out: asked at most once a day when the setting is on, and
+/// straight away for Check now (`now`), even with the setting off.
 #[tauri::command]
-async fn app_update(handle: AppHandle, app: State<'_, App>) -> Res<AppUpdate> {
+async fn app_update(handle: AppHandle, app: State<'_, App>, now: Option<bool>) -> Res<AppUpdate> {
     let flatpak = host::in_flatpak();
     let on = app.settings.lock().unwrap().check_app_updates;
-    let release = if flatpak || !on { None } else { release::check(app.nexus.http(), &app.cache_dir, nexus::APP_VERSION).await };
+    let ask = if now == Some(true) { release::Ask::Now } else if on { release::Ask::Daily } else { release::Ask::Never };
+    let (release, error) = if flatpak {
+        (None, None)
+    } else {
+        match release::check(app.nexus.http(), &app.cache_dir, nexus::APP_VERSION, ask).await {
+            Ok(r) => (r, None),
+            Err(e) => (None, (ask == release::Ask::Now).then_some(e)),
+        }
+    };
     let can_install = !flatpak && release::replaceable(app_image().as_deref(), &release::pubkey(handle.config()));
-    Ok(AppUpdate { release, flatpak, version: nexus::APP_VERSION.to_string(), can_install })
+    Ok(AppUpdate { release, flatpak, version: nexus::APP_VERSION.to_string(), can_install, checked_at: release::checked_at(&app.cache_dir), error })
 }
 
 /// Downloads the newest version, checks its signature, and puts it in this AppImage's place. The

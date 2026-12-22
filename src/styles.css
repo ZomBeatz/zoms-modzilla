@@ -811,3 +811,8 @@ html.deck .section-links button { min-height: 38px; }
   .toast { left: 12px; right: 12px; bottom: 74px; transform: none; border-radius: var(--zb-radius); }
   .toast > :first-child { flex: 1; }
 }
+
+/* Settings › New versions: the version you have and Check now. */
+.version-status { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
+.version-status p { margin: 0; }
+.version-status .grow { flex: 1 1 320px; }

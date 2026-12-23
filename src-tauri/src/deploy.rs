@@ -146,6 +146,16 @@ pub struct Applied {
     pub missing: Vec<String>,
     /// Files more than one mod has (the later mod's copy is used).
     pub clashes: usize,
+    /// Files that still weren't in the game right after they were put there (tried twice).
+    pub failed: Vec<Failed>,
+}
+
+/// A file that didn't get into the game.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Failed {
+    pub file: String,
+    pub mod_name: String,
 }
 
 fn manifest_path(data: &Path, game: &str) -> PathBuf {
@@ -204,35 +214,119 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// The folder whose contents go into the mod folder: skip a single wrapping folder
-/// ("SkyUI_5_2/..."), and say whether the mod brings the mod folder itself ("Data/...").
-fn content_root(unpacked: &Path, mod_folder: &str) -> (PathBuf, bool) {
+/// Folders a mod can have at its top because the game (or a mod loader) looks for them there, so
+/// one standing alone is never a wrapping folder to skip.
+const TOPS: &[&str] = &[
+    "fomod", "meshes", "textures", "scripts", "interface", "sound", "seq", "skse", "archive", "bin", "r6", "red4ext", "bepinex", "content", "mods", "plugins", "data", "engine", "reframework", "ue4ss", "melonloader", "userlibs",
+    "paks", "binaries", "natives", "nativepc", "modules", "dlc", "qmods", "~mods", "logicmods", "patchers", "monomod", "public", "generated", "localization", "win64", "win32", "wingdk", "x64", "x86", "bin64", "bin32", "gamedata",
+    "streamingassets", "smapi-internal", "doorstop_libs", "unstripped_corlib", "corlibs",
+];
+
+/// The same for Bethesda games' Data folder.
+const DATA_TOPS: &[&str] = &[
+    "f4se", "sfse", "nvse", "obse", "fose", "mwse", "music", "video", "materials", "strings", "calientetools", "tools", "lodsettings", "grass", "mcm", "shadersfx", "shaders", "vis", "source", "dialogueviews", "menus", "fonts", "trees",
+    "distantlod", "distantland", "facegen", "geometries", "planetdata", "terrain", "particles", "misc", "netscriptframework", "nemesis_engine", "dyndolod", "dllplugins", "asi", "config", "ini", "icons", "bookart", "splash", "programs", "aaf",
+    "bashtags", "bash patches", "docs", "lightplacer", "pbrtexturesets", "pbrnifpatcher", "pbrmaterialobjects", "creations", "platform", "platformextracted", "uio", "actors", "sfx", "edit scripts",
+];
+
+/// Names in `dir`, lowercase, and whether each is a folder.
+fn names_in(dir: &Path) -> Vec<(String, bool)> {
+    fs::read_dir(dir).into_iter().flatten().flatten().map(|e| (e.file_name().to_string_lossy().to_lowercase(), e.path().is_dir())).collect()
+}
+
+/// `folder` is one mod that has to keep its own folder, inside the game's folder for mods:
+/// Bannerlord (SubModule.xml), Cyberpunk's REDmods (info.json next to archives, scripts, tweaks
+/// or sounds), RimWorld (About/About.xml), Kingdom Come (mod.manifest) and
+/// The Witcher 3 (content/ with a bundle, scripts or a metadata store).
+fn keeps_folder(folder: &Path) -> Option<&'static str> {
+    let has = |dir: &Path, name: &str| names_in(dir).iter().any(|(n, _)| n == name);
+    if has(folder, "submodule.xml") {
+        return Some("Modules");
+    }
+    let top = names_in(folder);
+    if has(folder, "info.json") && top.iter().any(|(n, dir)| *dir && matches!(n.as_str(), "archives" | "scripts" | "tweaks" | "customsounds")) {
+        return Some("mods");
+    }
+    if has(folder, "mod.manifest") {
+        return Some("Mods");
+    }
+    let sub = |want: &str| fs::read_dir(folder).into_iter().flatten().flatten().find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(want) && e.path().is_dir()).map(|e| e.path());
+    if sub("about").is_some_and(|a| has(&a, "about.xml")) {
+        return Some("Mods");
+    }
+    if let Some(c) = sub("content") {
+        if names_in(&c).iter().any(|(n, dir)| n.ends_with(".bundle") || n == "metadata.store" || (*dir && n == "scripts")) {
+            let name = folder.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+            return Some(if name.starts_with("dlc") { "DLC" } else { "Mods" });
+        }
+    }
+    None
+}
+
+/// The folder whose contents go into the game, and where they go, relative to the game's folder.
+/// A wrapping folder ("SkyUI_5_2/...") is skipped; one the game looks for ("F4SE/...",
+/// "Pal/Content/...") is not, even when it's the only thing in the download.
+fn content_root(unpacked: &Path, mod_folder: &str) -> (PathBuf, PathBuf) {
+    let into = PathBuf::from(mod_folder);
     // A folder built from installer choices is already laid out like the mod folder.
     if unpacked.join(crate::fomod::MARK).is_file() {
-        return (unpacked.to_path_buf(), false);
+        return (unpacked.to_path_buf(), into);
     }
-    let target = Path::new(mod_folder).file_name().map(|n| n.to_string_lossy().to_lowercase());
+    let parts: Vec<String> = mod_folder.split('/').filter(|p| !p.is_empty()).map(|p| p.to_lowercase()).collect();
+    let bethesda = matches!(parts.last().map(String::as_str), Some("data" | "data files"));
     let mut src = unpacked.to_path_buf();
-    for _ in 0..3 {
+    for _ in 0..4 {
+        let here = names_in(&src);
+        // The mod brings the mod folder itself, or the path to it ("Data/...", "End/Content/Paks/...").
+        if let Some(k) = parts.iter().position(|p| here.iter().any(|(n, dir)| *dir && n == p)) {
+            return (src, Path::new(mod_folder).components().take(k).collect());
+        }
         let entries: Vec<_> = fs::read_dir(&src).map(|r| r.flatten().collect()).unwrap_or_default();
-        let has_target = entries.iter().any(|e| Some(e.file_name().to_string_lossy().to_lowercase()) == target);
-        if has_target {
-            return (src, true);
+        let dirs: Vec<_> = entries.iter().filter(|e| e.path().is_dir()).collect();
+        let loose_docs = here.iter().filter(|(_, dir)| !dir).all(|(n, _)| crate::check::is_doc(n));
+        // Cyberpunk archives on their own go in its archive folder.
+        if parts.is_empty() && dirs.is_empty() {
+            let real: Vec<&String> = here.iter().map(|(n, _)| n).filter(|n| !crate::check::is_doc(n)).collect();
+            if real.iter().any(|n| n.ends_with(".archive")) && real.iter().all(|n| n.ends_with(".archive") || n.ends_with(".xl")) {
+                return (src, PathBuf::from("archive/pc/mod"));
+            }
+        }
+        // Folders that each are one mod go, whole, where the game keeps those.
+        if loose_docs && !dirs.is_empty() {
+            let kept: Vec<_> = dirs.iter().map(|d| keeps_folder(&d.path())).collect();
+            if let Some(Some(first)) = kept.first() {
+                if kept.iter().all(|k| k == &Some(*first)) {
+                    return (src, if parts.is_empty() { PathBuf::from(first) } else { into });
+                }
+            }
         }
         // One folder, maybe with a readme or pictures beside it: the mod is in the folder.
-        let dirs: Vec<_> = entries.iter().filter(|e| e.path().is_dir()).collect();
-        let loose_docs = entries.iter().filter(|e| !e.path().is_dir()).all(|e| crate::check::is_doc(&e.file_name().to_string_lossy()));
         match dirs.as_slice() {
-            [only] if loose_docs && !matches!(only.file_name().to_string_lossy().to_lowercase().as_str(), "fomod" | "meshes" | "textures" | "scripts" | "interface" | "sound" | "seq" | "skse" | "archive" | "bin" | "r6" | "red4ext" | "bepinex" | "content" | "mods" | "plugins" | "data" | "engine" | "reframework" | "ue4ss" | "melonloader" | "userlibs" | "paks" | "binaries") => {
+            [only] if loose_docs => {
+                let name = only.file_name().to_string_lossy().to_lowercase();
+                let inner = names_in(&only.path());
+                // An Unreal game's own folder ("Pal", "Phoenix") or a Unity one ("Game_Data").
+                let project = parts.is_empty() && (name.ends_with("_data") || inner.iter().any(|(n, dir)| *dir && matches!(n.as_str(), "content" | "binaries")));
+                if TOPS.contains(&name.as_str()) || (bethesda && DATA_TOPS.contains(&name.as_str())) || project {
+                    break;
+                }
                 src = only.path();
             }
             _ => break,
         }
     }
-    (src, false)
+    (src, into)
 }
 
-/// A library file's unpacked folder, unpacking it first if it hasn't been.
+/// Nothing of this file is in the library any more: no unpacked folder, no built one, no archive.
+pub fn gone(m: &StoredMod, f: &library::StoredFile) -> bool {
+    let dir = Path::new(&m.folder);
+    let there = |name: &str| dir.join(library::safe_name(name));
+    !f.installed.as_ref().is_some_and(|i| there(&i.folder).is_dir()) && !f.unpacked.as_ref().is_some_and(|u| there(u).is_dir()) && !f.archive.as_ref().is_some_and(|a| there(a).is_file())
+}
+
+/// A library file's unpacked folder, unpacking it first if it hasn't been (or if the unpacked
+/// folder was deleted and the archive is still there).
 pub fn unpacked_dir(m: &StoredMod, f: &library::StoredFile) -> Result<PathBuf, String> {
     let dir = PathBuf::from(&m.folder);
     if let Some(i) = &f.installed {
@@ -241,8 +335,8 @@ pub fn unpacked_dir(m: &StoredMod, f: &library::StoredFile) -> Result<PathBuf, S
             return Ok(built);
         }
     }
-    match &f.unpacked {
-        Some(u) => Ok(dir.join(library::safe_name(u))),
+    match f.unpacked.as_ref().map(|u| dir.join(library::safe_name(u))).filter(|d| d.is_dir()) {
+        Some(d) => Ok(d),
         None => {
             let archive = f.archive.as_ref().ok_or_else(|| format!("“{}” has no files to put in. Download it again.", m.name))?;
             let name = library::unpack(&dir.join(library::safe_name(archive))).map_err(|e| format!("“{}”: {e}", m.name))?;
@@ -277,9 +371,8 @@ pub fn entries(unpacked: &Path, mod_folder: &str) -> Vec<(String, PathBuf)> {
             return out;
         }
     }
-    let (src, brings_folder) = content_root(unpacked, mod_folder);
-    // "Data/..." in the mod goes to <game>/Data/...; anything else goes into the mod folder.
-    let base = if brings_folder { Path::new(mod_folder).parent().map(Path::to_path_buf).unwrap_or_default() } else { PathBuf::from(mod_folder) };
+    let unpacked = &crate::fomod::unwrapped(unpacked);
+    let (src, base) = content_root(unpacked, mod_folder);
     walk(&src)
         .into_iter()
         .filter(|rel| !rel.components().next().map(|c| c.as_os_str().eq_ignore_ascii_case("fomod")).unwrap_or(false) && rel.as_os_str() != crate::fomod::MARK)
@@ -475,7 +568,75 @@ pub struct Target<'a> {
     pub copy: bool,
 }
 
-/// Apply a profile: take out what's there, then put this profile's mods in.
+/// The file is in the game: the mod's own, or (for settings, which the game changes) any.
+fn landed(root: &Path, rel: &str, from: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    // A path that would leave the game folder is never put in, so there's nothing to look for.
+    let Some(to) = inside(root, &same_case(root, rel)) else { return true };
+    match (fs::metadata(&to), fs::metadata(from)) {
+        (Ok(g), Ok(f)) => g.is_file() && (crate::modsettings::is_setting(rel) || (g.dev() == f.dev() && g.ino() == f.ino()) || g.len() == f.len()),
+        _ => false,
+    }
+}
+
+/// Games that load plugins by their files' dates, not by the order in plugins.txt.
+pub fn order_by_date(game: &str) -> bool {
+    matches!(game, "oblivion" | "fallout3" | "newvegas")
+}
+
+/// Give the plugins in `dir` dates a minute apart, in this order, after the game's own plugins.
+/// Nothing changes when they're in order already. The game's own files keep their dates.
+fn date_plugins(dir: &Path, order: &[String]) {
+    let date = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
+    let ours: HashSet<String> = order.iter().map(|p| p.to_lowercase()).collect();
+    let mut found: HashMap<String, PathBuf> = HashMap::new();
+    let mut last = std::time::UNIX_EPOCH;
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        if ours.contains(&name) {
+            found.insert(name, e.path());
+        } else if name.ends_with(".esp") || name.ends_with(".esm") {
+            last = last.max(date(&e.path()).unwrap_or(last));
+        }
+    }
+    let files: Vec<&PathBuf> = order.iter().filter_map(|p| found.get(&p.to_lowercase())).collect();
+    let mut before = last;
+    let right = files.iter().all(|f| {
+        let d = date(f).unwrap_or(std::time::UNIX_EPOCH);
+        let ok = d > before;
+        before = d;
+        ok
+    });
+    if right {
+        return;
+    }
+    // From the newest date among them, so a copy is never older than the library's file.
+    let start = files.iter().filter_map(|f| date(f)).fold(last, |a, b| a.max(b));
+    for (i, f) in files.iter().enumerate() {
+        let when = start + std::time::Duration::from_secs(60 * (i as u64 + 1));
+        if let Err(e) = fs::File::open(f).and_then(|h| h.set_modified(when)) {
+            crate::log::warn(&format!("Couldn't set the date of {}: {e}", f.display()));
+        }
+    }
+}
+
+/// Whether the game has exactly what `sources` (the profile's files: lowercase path → path and
+/// the winning mod's file) would put in. Settings may differ: the game and the profile change them.
+pub fn up_to_date(data: &Path, game: &str, root: &Path, sources: &HashMap<String, (String, PathBuf)>) -> bool {
+    let d = deployed(data, game);
+    let mut want: Vec<(String, PathBuf)> = sources.values().cloned().collect();
+    crate::extenders::swap_in(data, game, root, &mut want);
+    let names: HashSet<String> = want.iter().map(|(r, _)| r.to_lowercase()).collect();
+    let own: HashSet<String> = d.profile_id.as_deref().map(|p| crate::modsettings::kept(data, p).keys().map(|k| k.to_lowercase()).collect()).unwrap_or_default();
+    let extra = d.files.iter().map(|f| f.to_lowercase()).any(|f| !names.contains(&f) && !own.contains(&f));
+    !extra
+        && want.iter().all(|(rel, from)| match inside(root, &same_case(root, rel)) {
+            Some(p) if crate::modsettings::is_setting(rel) => p.is_file(),
+            Some(p) => same_file(&p, from),
+            None => true,
+        })
+}
+
 /// Whether two folders are on the same drive (so files can be hard-linked between them).
 pub fn same_drive(a: &Path, b: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
@@ -485,6 +646,7 @@ pub fn same_drive(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// Apply a profile: take out what's there, then put this profile's mods in.
 pub fn apply(data: &Path, t: &Target, profile: &Profile, mods: &[StoredMod]) -> Result<Applied, String> {
     if !t.root.is_dir() {
         return Err(format!("The game's folder {} isn't there. Check it on the Games page.", t.root.display()));
@@ -503,6 +665,11 @@ pub fn apply(data: &Path, t: &Target, profile: &Profile, mods: &[StoredMod]) -> 
             out.missing.push(m.name.clone());
             continue;
         };
+        // Deleted from the library: left out, and the check says so.
+        if gone(m, f) {
+            out.missing.push(m.name.clone());
+            continue;
+        }
         ready.push((m, unpacked_dir(m, f)?));
     }
     if let Some((_, first)) = ready.first() {
@@ -520,6 +687,7 @@ pub fn apply(data: &Path, t: &Target, profile: &Profile, mods: &[StoredMod]) -> 
     // What goes where: a later mod wins a file more than one has.
     let mut want: Vec<(String, PathBuf)> = vec![];
     let mut at: HashMap<String, usize> = HashMap::new();
+    let mut from_mod: HashMap<String, String> = HashMap::new();
     for (m, unpacked) in &ready {
         let unpacked = unpacked.as_path();
         if unpacked.join("fomod").is_dir() || walk(unpacked).iter().any(|p| p.components().next().map(|c| c.as_os_str().eq_ignore_ascii_case("fomod")).unwrap_or(false)) {
@@ -532,6 +700,7 @@ pub fn apply(data: &Path, t: &Target, profile: &Profile, mods: &[StoredMod]) -> 
             if t.game == crate::bg3::GAME && crate::bg3::not_for_game_folder(&key) {
                 continue;
             }
+            from_mod.insert(key.clone(), m.name.clone());
             match at.get(&key) {
                 Some(&j) => {
                     out.clashes += 1;
@@ -617,6 +786,20 @@ pub fn apply(data: &Path, t: &Target, profile: &Profile, mods: &[StoredMod]) -> 
             d.settings.insert(f.clone(), s);
         }
     }
+    // Look again: every file is really there, and whole. One that isn't gets a second try.
+    for (rel_s, from) in &want {
+        if landed(t.root, rel_s, from) {
+            continue;
+        }
+        if let Some(to) = inside(t.root, &same_case(t.root, rel_s)) {
+            let _ = fs::remove_file(&to);
+            let _ = to.parent().map(fs::create_dir_all);
+            let _ = fs::copy(from, &to);
+        }
+        if !landed(t.root, rel_s, from) {
+            out.failed.push(Failed { file: rel_s.clone(), mod_name: from_mod.get(&rel_s.to_lowercase()).cloned().unwrap_or_default() });
+        }
+    }
     d.dirs = made_dirs.into_iter().collect();
     out.files = d.files.len();
 
@@ -636,9 +819,19 @@ pub fn apply(data: &Path, t: &Target, profile: &Profile, mods: &[StoredMod]) -> 
             })
             .collect();
         crate::loot::apply_order(&mut plugins, &crate::loot::saved(data, &profile.id));
+        // The game loads masters first whatever the list says: write it the way it'll be.
+        let files: HashMap<String, PathBuf> = want.iter().filter_map(|(r, f)| Some((r.rsplit_once('/')?.1.to_lowercase(), f.clone()))).collect();
+        plugins = crate::check::game_order(&plugins, &files);
+        if order_by_date(t.game) {
+            date_plugins(&t.root.join(same_case(t.root, t.mod_folder)), &plugins);
+        }
         if !plugins.is_empty() {
             let file = prefix.join("drive_c/users/steamuser/AppData/Local").join(folder).join("plugins.txt");
             set_plugins(&file, &[], &plugins, star)?;
+            let said = fs::read_to_string(&file).unwrap_or_default().to_lowercase();
+            for p in plugins.iter().filter(|p| !said.lines().any(|l| l.trim().trim_start_matches('*').trim() == p.trim().to_lowercase())) {
+                out.failed.push(Failed { file: format!("{p} (in plugins.txt)"), mod_name: from_mod.get(&format!("{data_dir}/{}", p.to_lowercase())).cloned().unwrap_or_default() });
+            }
             out.plugins = plugins.len();
             d.plugins = plugins;
             d.plugins_file = Some(file.to_string_lossy().into_owned());
@@ -836,6 +1029,141 @@ mod tests {
         crate::loot::save(&data, "p1", Some(&["B.esp".to_string(), "A.esp".to_string()])).unwrap();
         apply(&data, &t, &profile(&[1, 2]), &all).unwrap();
         assert_eq!(fs::read_to_string(&plugins).unwrap(), "*B.esp\r\n*A.esp\r\n");
+    }
+
+    #[test]
+    fn knows_when_the_game_has_what_the_profile_wants() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (data, lib, game) = (tmp.path().join("data"), tmp.path().join("lib"), tmp.path().join("game"));
+        fs::create_dir_all(game.join("Data/Textures")).unwrap();
+        let g = "skyrimspecialedition";
+        let all = [lib_mod(&lib, 1, &[("textures/a.dds", "one"), ("mod.ini", "x=1")]), lib_mod(&lib, 2, &[("textures/a.dds", "two!")])];
+        let t = Target { game: g, root: &game, mod_folder: "Data", prefix: None, copy: false };
+        let sources = |ids: &[u64]| crate::check::check(&profile(ids), &all, "Data", Some(&game), &HashSet::new()).sources;
+        let r = apply(&data, &t, &profile(&[1, 2]), &all).unwrap();
+        assert!(r.failed.is_empty());
+        assert!(up_to_date(&data, g, &game, &sources(&[1, 2])));
+        // The game changing a settings file isn't out of date; another winner, or a file gone, is.
+        fs::write(game.join("Data/mod.ini"), "x=2222").unwrap();
+        assert!(up_to_date(&data, g, &game, &sources(&[1, 2])));
+        assert!(!up_to_date(&data, g, &game, &sources(&[2, 1])));
+        assert!(!up_to_date(&data, g, &game, &sources(&[2])), "mod 1's settings are out, but its file set changed");
+        fs::remove_file(game.join("Data/Textures/a.dds")).unwrap();
+        assert!(!up_to_date(&data, g, &game, &sources(&[1, 2])));
+    }
+
+    #[test]
+    fn old_games_get_their_plugin_order_from_file_dates() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (data, lib, game, pfx) = (tmp.path().join("data"), tmp.path().join("lib"), tmp.path().join("game"), tmp.path().join("pfx"));
+        fs::create_dir_all(game.join("Data")).unwrap();
+        fs::write(game.join("Data/Oblivion.esm"), "own").unwrap();
+        let own = fs::metadata(game.join("Data/Oblivion.esm")).unwrap().modified().unwrap();
+        let mut all = vec![lib_mod(&lib, 1, &[("A.esp", "a")]), lib_mod(&lib, 2, &[("B.esp", "b")]), lib_mod(&lib, 3, &[("C.esm", "c")])];
+        for m in &mut all {
+            m.game = "oblivion".into();
+        }
+        for copy in [false, true] {
+            let t = Target { game: "oblivion", root: &game, mod_folder: "Data", prefix: Some(&pfx), copy };
+            let date = |n: &str| fs::metadata(game.join("Data").join(n)).unwrap().modified().unwrap();
+            let mut p = profile(&[2, 1, 3]);
+            p.game = "oblivion".into();
+            apply(&data, &t, &p, &all).unwrap();
+            assert!(own < date("C.esm") && date("C.esm") < date("B.esp") && date("B.esp") < date("A.esp"), "masters, then the profile's order");
+            let was = date("A.esp");
+            apply(&data, &t, &p, &all).unwrap();
+            assert_eq!(was, date("A.esp"), "already right: nothing changes");
+            assert_eq!(own, date("Oblivion.esm"));
+            clear(&data, "oblivion", &game).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_mod_deleted_from_the_library_is_left_out() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (data, lib, game) = (tmp.path().join("data"), tmp.path().join("lib"), tmp.path().join("game"));
+        fs::create_dir_all(game.join("Data")).unwrap();
+        let all = [lib_mod(&lib, 1, &[("a.dds", "a")]), lib_mod(&lib, 2, &[("b.dds", "b")])];
+        fs::remove_dir_all(Path::new(&all[1].folder).join("unpacked")).unwrap();
+        let t = Target { game: "skyrimspecialedition", root: &game, mod_folder: "Data", prefix: None, copy: false };
+        let r = apply(&data, &t, &profile(&[1, 2]), &all).unwrap();
+        assert_eq!((r.files, r.missing), (1, vec!["Mod 2".to_string()]));
+    }
+
+    #[test]
+    fn a_mod_inside_a_folder_named_fomod_still_goes_in() {
+        let d = tempfile::tempdir().unwrap();
+        let put = |p: &str| {
+            fs::create_dir_all(d.path().join(p).parent().unwrap()).unwrap();
+            fs::write(d.path().join(p), "x").unwrap();
+        };
+        put("FOMOD/archive/pc/mod/a.archive");
+        put("FOMOD/fomod/ModuleConfig.xml");
+        assert_eq!(entries(d.path(), "").into_iter().map(|e| e.0).collect::<Vec<_>>(), vec!["archive/pc/mod/a.archive"]);
+        assert_eq!(crate::fomod::root(d.path()), Some(d.path().join("FOMOD")));
+        // A real installer with all its files in its fomod folder: nothing goes in as it is.
+        let d = tempfile::tempdir().unwrap();
+        fs::create_dir_all(d.path().join("fomod/Files")).unwrap();
+        fs::write(d.path().join("fomod/ModuleConfig.xml"), "x").unwrap();
+        fs::write(d.path().join("fomod/Files/a.esp"), "x").unwrap();
+        assert!(entries(d.path(), "Data").is_empty());
+        assert_eq!(crate::fomod::root(d.path()), Some(d.path().to_path_buf()));
+    }
+
+    #[test]
+    fn redmods_keep_their_folder() {
+        let t = tempfile::tempdir().unwrap();
+        fs::create_dir_all(t.path().join("Foo/archives")).unwrap();
+        fs::write(t.path().join("Foo/info.json"), "{}").unwrap();
+        fs::write(t.path().join("Foo/archives/a.archive"), "x").unwrap();
+        let mut got: Vec<String> = entries(t.path(), "").into_iter().map(|e| e.0).collect();
+        got.sort();
+        assert_eq!(got, vec!["mods/Foo/archives/a.archive", "mods/Foo/info.json"]);
+    }
+
+    #[test]
+    fn mods_land_where_the_game_looks() {
+        for (folder, file, right) in [
+            // One folder the game or a loader looks for is the mod, not a wrapping.
+            ("Data", "F4SE/Plugins/x.dll", "Data/F4SE/Plugins/x.dll"),
+            ("Data", "SFSE/Plugins/x.dll", "Data/SFSE/Plugins/x.dll"),
+            ("Data", "NVSE/Plugins/x.dll", "Data/NVSE/Plugins/x.dll"),
+            ("Data", "SKSE/Plugins/x.dll", "Data/SKSE/Plugins/x.dll"),
+            ("Data", "CalienteTools/BodySlide/a.osp", "Data/CalienteTools/BodySlide/a.osp"),
+            ("Data", "Music/a.xwm", "Data/Music/a.xwm"),
+            ("Data", "Materials/a.bgsm", "Data/Materials/a.bgsm"),
+            ("Data", "MCM/Config/a.json", "Data/MCM/Config/a.json"),
+            ("Data", "Wrapper v2/F4SE/Plugins/x.dll", "Data/F4SE/Plugins/x.dll"),
+            ("Data", "Wrapper/Data/textures/a.dds", "Data/textures/a.dds"),
+            ("", "natives/STM/a.tex", "natives/STM/a.tex"),
+            ("", "Pal/Content/Paks/a.pak", "Pal/Content/Paks/a.pak"),
+            ("", "Phoenix/Content/Paks/~mods/a.pak", "Phoenix/Content/Paks/~mods/a.pak"),
+            ("", "Wrapper/Pal/Binaries/Win64/Mods/a.lua", "Pal/Binaries/Win64/Mods/a.lua"),
+            ("", "Cool Mod/archive/pc/mod/a.archive", "archive/pc/mod/a.archive"),
+            ("", "Cool Mod/a.archive", "archive/pc/mod/a.archive"),
+            ("", "Game_Data/StreamingAssets/a.bin", "Game_Data/StreamingAssets/a.bin"),
+            ("", "QMods/Foo/mod.json", "QMods/Foo/mod.json"),
+            ("", "Modules/Foo/SubModule.xml", "Modules/Foo/SubModule.xml"),
+            ("", "dlc/dlcFoo/content/a.bundle", "dlc/dlcFoo/content/a.bundle"),
+            // A mod that has to keep its own folder.
+            ("", "Foo/SubModule.xml", "Modules/Foo/SubModule.xml"),
+            ("", "Foo/About/About.xml", "Mods/Foo/About/About.xml"),
+            ("Mods", "Foo/About/About.xml", "Mods/Foo/About/About.xml"),
+            ("", "Foo/mod.manifest", "Mods/Foo/mod.manifest"),
+            ("", "modFoo/content/blob0.bundle", "Mods/modFoo/content/blob0.bundle"),
+            ("", "dlcFoo/content/blob0.bundle", "DLC/dlcFoo/content/blob0.bundle"),
+            // The path to the mod folder, whole or from the middle.
+            ("End/Content/Paks/~mods", "End/Content/Paks/~mods/a.pak", "End/Content/Paks/~mods/a.pak"),
+            ("End/Content/Paks/~mods", "~mods/a.pak", "End/Content/Paks/~mods/a.pak"),
+            ("End/Content/Paks/~mods", "Cool Mod/a.pak", "End/Content/Paks/~mods/a.pak"),
+        ] {
+            let t = tempfile::tempdir().unwrap();
+            let f = t.path().join(file);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(&f, "x").unwrap();
+            let got: Vec<String> = entries(t.path(), folder).into_iter().map(|e| e.0).collect();
+            assert_eq!(got, vec![right.to_string()], "{file} into “{folder}”");
+        }
     }
 
     #[test]

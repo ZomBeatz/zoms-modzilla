@@ -446,6 +446,20 @@ export interface Resolved {
   missing: [number, string][];
 }
 
+/** A problem or warning said in words, with what can be done about it. */
+export interface Finding {
+  key: string;
+  tone: "problem" | "warning";
+  modId?: number;
+  /** Said first, in bold. */
+  modName?: string;
+  text: string;
+  detail: string;
+  actions: ("switchOff" | "options" | "get" | "page" | "switchOn" | "add")[];
+  /** The mod "switchOn" and "add" are about. */
+  target?: number;
+}
+
 export interface CheckReport {
   conflicts: { winner: string; losers: string[]; files: number; examples: string[] }[];
   plugins: { plugin: string; modName: string; master: string; kind: "missing" | "order" }[];
@@ -471,7 +485,7 @@ export interface CheckReport {
     beforeChange?: boolean;
     /** Mods whose files ArchiveXL or TweakXL complained about; nearCrash ones first. */
     assets?: { modId: number; modName: string; count: number; sample: string; nearCrash: boolean }[];
-    crash?: { at: number; minutes: number; place?: string | null; inGameCode: boolean; outOfMemory: boolean } | null;
+    crash?: { at: number; minutes?: number | null; place?: string | null; inGameCode: boolean; outOfMemory: boolean; suspects?: { modId: number; modName: string; why: string }[] } | null;
     issues: { modId: number; modName: string; kind: "oldPlugin" | "needsNewer" | "needsMod" | "scripts" | "loaderRefused" | "loaderErrors"; otherId?: number | null; otherName?: string | null; detail: string }[]; smapi?: Smapi | null } | null;
   gameUpdated?: number | null;
   /** Mod loaders some mods need that aren't in the game or the profile. */
@@ -482,6 +496,10 @@ export interface CheckReport {
   sortedOrder?: boolean;
   /** Mods whose files sit inside an extra folder, so they land where the game won't look. */
   misplaced?: { modId: number; modName: string; extra: string; lands: string; should: string }[];
+  /** Everything else found: broken or missing files, versions that don't fit, too many plugins. */
+  findings?: Finding[];
+  /** Plugins that load, against the game's limits (Bethesda games). */
+  pluginCount?: { full: number; maxFull: number; light: number; maxLight: number };
 }
 
 /** tModLoader's mods and mod packs. */
@@ -621,6 +639,8 @@ export interface Applied {
   installers: string[];
   missing: string[];
   clashes: number;
+  /** Files that still weren't in the game after two tries. */
+  failed?: { file: string; modName: string }[];
 }
 
 export interface LinkStatus {

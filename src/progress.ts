@@ -82,17 +82,18 @@ export function autoFix(p: Profile, library: StoredMod[], report?: CheckReport |
 
   const needs = report?.needs ?? [];
   // Requirements switched off.
-  const off = needs.filter((n) => n.kind === "switchedOff").map((n) => n.modId);
+  const wanted = (what: "switchOn" | "add") => (report?.findings ?? []).filter((f) => f.target && f.actions.includes(what)).map((f) => f.target!);
+  const off = [...new Set([...needs.filter((n) => n.kind === "switchedOff").map((n) => n.modId), ...wanted("switchOn")])];
   if (off.length) {
     mods = mods.map((m) => (off.includes(m.modId) ? { ...m, enabled: true } : m));
     done.push(`switched on ${plural(off.length, "requirement")}`);
   }
   // Requirements in the library but not in the profile.
   let added = 0;
-  for (const n of needs.filter((n) => n.kind === "notInProfile")) {
-    const f = newest(n.modId);
-    if (!f || mods.some((m) => m.modId === n.modId)) continue;
-    mods.push({ modId: n.modId, fileId: f.fileId, enabled: true });
+  for (const modId of [...needs.filter((n) => n.kind === "notInProfile").map((n) => n.modId), ...wanted("add")]) {
+    const f = newest(modId);
+    if (!f || mods.some((m) => m.modId === modId)) continue;
+    mods.push({ modId, fileId: f.fileId, enabled: true });
     added++;
   }
   if (added) done.push(`added ${plural(added, "requirement")} from your library`);

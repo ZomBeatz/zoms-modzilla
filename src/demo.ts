@@ -571,6 +571,15 @@ const demoCheck: CheckReport = {
   gameUpdated: now() - 20 * 86400,
 };
 
+const demoFindings: CheckReport["findings"] = [
+  { key: "plugin-version:9002", tone: "problem", modId: 9002, modName: "Quiet Footsteps", text: "won't load with your game (1.6.1170): it only works with versions of the game before 1.6.629.", detail: "QuietFootsteps.dll says so itself. Look for an update, or switch it off.", actions: ["get", "switchOff", "page"] },
+];
+const demoCrash = (): CheckReport["gameLog"] => ({
+  at: now() - 2 * 3600,
+  issues: [],
+  crash: { at: now() - 2 * 3600, minutes: 0, place: "Frostrim.exe+0CB748E", inGameCode: false, outOfMemory: false, suspects: [{ modId: 9002, modName: "Quiet Footsteps", why: "Its quietfootsteps.dll was running when the game stopped." }, { modId: 9001, modName: "Lanterns of the North", why: "The game was using its lantern01.nif." }] },
+});
+
 export async function call(cmd: string, a: Record<string, unknown> = {}): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 60));
   switch (cmd) {
@@ -1012,7 +1021,7 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
       return;
     case "profile_check": {
       // The made-up problems for the first profile; the others come out clean.
-      const r: CheckReport = a.id === "p1" ? { ...demoCheck, at: now(), loaders: [], loadersMissing: [{ loader: "FKSE", mods: ["Quiet Footsteps"] }], misplaced: [{ modId: 9003, modName: "Pine Forest Textures", extra: "Pine Forest Textures v2", lands: "Data/Pine Forest Textures v2/textures", should: "Data/textures" }] } : { ...demoCheck, conflicts: [], plugins: [], needs: [], compat: [], programs: [], at: now() };
+      const r: CheckReport = a.id === "p1" ? { ...demoCheck, at: now(), loaders: [], loadersMissing: [{ loader: "FKSE", mods: ["Quiet Footsteps"] }], misplaced: [{ modId: 9003, modName: "Pine Forest Textures", extra: "Pine Forest Textures v2", lands: "Data/Pine Forest Textures v2/textures", should: "Data/textures" }], findings: demoFindings, pluginCount: { full: 9, maxFull: 254, light: 4, maxLight: 4096 }, gameLog: demoCrash() } : { ...demoCheck, conflicts: [], plugins: [], needs: [], compat: [], programs: [], at: now() };
       // Only Frostrim has plugins.
       if (profiles.find((x) => x.id === a.id)?.game !== "frostrim") r.loadOrder = [];
       // Loaders that come as a DLL need a Steam launch option under Proton.
@@ -1314,7 +1323,7 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
       const p = profiles.find((p) => p.id === a.id)!;
       const g = games.find((g) => g.domain === p.game);
       if (g) g.activeProfile = p.name;
-      return { files: 214, mods: p.mods.length, backedUp: 2, plugins: 3, installers: [], missing: [], clashes: 3 };
+      return { files: 214, mods: p.mods.length, backedUp: 2, plugins: 3, installers: [], missing: [], clashes: 3, failed: [] };
     }
     case "profile_clear": {
       const g = games.find((g) => g.domain === a.game);

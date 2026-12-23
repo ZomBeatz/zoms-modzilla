@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.0.9
+
+**The check finds far more of what breaks a modded game, with fewer false alarms.**
+
+- **Wrong versions are caught before you play:** in Skyrim Special Edition, Fallout 4 and Starfield, the check says when the script extender, Address Library or a mod's plugin (.dll) is made for another version of your game.
+- **Crash logs name the likely mod:** after a crash in Skyrim or Fallout 4, the profile reads the log from Crash Logger, Trainwreck, Buffout 4 or .NET Script Framework, lists up to three suspects, and offers to test without them.
+- **Stardew Valley mods are checked before SMAPI starts:** missing or outdated mods they need, a SMAPI or game that's too old, and the same mod in twice.
+- **Fixed mods landing in the wrong folder:** a download with only an F4SE, Music or Materials folder, a loose Cyberpunk .archive, a REDmod, and mods for Bannerlord, RimWorld, The Witcher 3 and Unreal games now go where the game looks.
+- **Every file is checked after it goes in:** if some didn't make it into the game, Play stops and says which, instead of starting a half-modded game.
+- **Plugin limit:** the check counts full and light plugins, the game's own included, and warns before the game's limit.
+- **Broken mods are found:** files deleted from the library, empty or damaged files, installers whose options were never chosen, and downloads with several versions to pick from.
+- **Plugin order now works in Oblivion, Fallout 3 and New Vegas,** which load plugins by their files' dates.
+- The check notices a missing loader even when another profile's copy is in the game now, and sees when MelonLoader mods lack MelonLoader.
+- Lua errors in UE4SS mods are traced to the right mod.
+- Fewer false alarms: masters are no longer called late, identical files aren't conflicts, SMAPI is only asked for in Stardew Valley, and Fallout 4's own bink2w64.dll no longer asks for a launch option.
+- A profile no longer looks out of date just because the game saved its settings.
+
 ## 0.0.8
 
 **Browse GameBanana, mod.io and CurseForge too, and search the rebuilt Settings page.**

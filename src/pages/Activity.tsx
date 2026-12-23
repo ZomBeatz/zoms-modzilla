@@ -4,6 +4,7 @@ import { api, on, type ActivityEvent, type CheckReport, type Profile, type Store
 import type { Ctx, Page } from "../App";
 import { GameTag } from "../art";
 import { plural, when } from "../format";
+import { failedWords } from "../problems";
 import { wantProfile } from "../nav";
 import { autoFix } from "../progress";
 import { Confirm } from "../ui";
@@ -47,8 +48,11 @@ export function problemsOf(r: CheckReport): Problem[] {
   }
   for (const p of r.plugins) out.push({ key: `plugin:${p.plugin}:${p.master}`, tone: "danger", title: p.kind === "missing" ? `${p.plugin} needs ${p.master}, which isn't there` : `${p.plugin} loads before ${p.master}`, detail: `From ${p.modName}` });
   if (r.launchFix) out.push({ key: "launch", tone: "danger", title: `The game's launch options don't let ${r.launchFix.missing.join(", ")} load`, detail: "Paste the suggested ones into Steam › the game › Properties › Launch options.", fix: "copy", copy: r.launchFix.suggested });
+  for (const l of r.loadersMissing ?? []) out.push({ key: `loader:${l.loader}`, tone: "danger", title: `${l.loader} is missing`, detail: `Needed by ${l.mods.slice(0, 3).join(", ")}${l.mods.length > 3 ? ` and ${l.mods.length - 3} more` : ""}` });
+  for (const m of r.misplaced ?? []) out.push({ key: `placed:${m.modId}`, tone: "danger", title: `${m.modName}'s files sit a folder too deep`, detail: `They land in ${m.lands} instead of ${m.should}.` });
+  for (const f of r.findings ?? []) out.push({ key: f.key, tone: f.tone === "problem" ? "danger" : "warn", title: [f.modName, f.text].filter(Boolean).join(" "), detail: f.detail, fix: f.target ? "auto" : undefined });
   const log = r.gameLog && !r.gameLog.beforeChange ? r.gameLog : null;
-  if (log?.crash) out.push({ key: `crash:${log.crash.at}`, tone: "danger", title: `The game crashed ${log.crash.minutes ? `after ${plural(log.crash.minutes, "minute")}` : "at the start"}`, detail: log.crash.outOfMemory ? "It ran out of memory." : "Open the profile for what was going on and what to try." });
+  if (log?.crash) out.push({ key: `crash:${log.crash.at}`, tone: "danger", title: `The game crashed ${log.crash.minutes ? `after ${plural(log.crash.minutes, "minute")}` : log.crash.minutes === 0 ? "at the start" : when(log.crash.at)}`, detail: log.crash.outOfMemory ? "It ran out of memory." : log.crash.suspects?.length ? `Its crash log points at ${log.crash.suspects.map((s) => s.modName).join(", ")}. Open the profile to test without ${log.crash.suspects.length === 1 ? "it" : "them"}.` : "Open the profile for what was going on and what to try." });
   for (const i of log?.issues ?? []) out.push({ key: `log:${i.kind}:${i.modId}:${i.otherId ?? ""}`, tone: "danger", title: `${i.modName}: ${i.detail}`, detail: "From the game's own log" });
   if (r.outOfDate) out.push({ key: "outOfDate", tone: "warn", title: "The mods in the game are older than the profile", detail: "Something changed since they went in.", fix: "apply" });
   return out;
@@ -146,9 +150,9 @@ export function Activity({ go, toast, libraryVersion, gameStates, game, games }:
   const applyProfile = (p: Profile) =>
     busyRun(`apply:${p.id}`, async () => {
       if (gameStates[p.game]?.state === "running") throw new Error("Quit the game first: mods can't move while it's running.");
-      await api.applyProfile(p.id);
+      const a = await api.applyProfile(p.id);
       await recheck(p.id);
-      toast(`Put “${p.name}” in the game again`);
+      toast(a.failed?.length ? failedWords(a) : `Put “${p.name}” in the game again`);
     });
   const ignore = (key: string, yes: boolean) => void api.ignore(key, yes).then(setIgnored, (e) => toast((e as Error).message));
   const openProfile = (p: Profile) => {

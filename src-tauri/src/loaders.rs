@@ -8,7 +8,7 @@
 use crate::gamelogs::Owners;
 use serde::Serialize;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
 };
@@ -31,7 +31,9 @@ fn under(p: &str, dirs: &[&str]) -> bool {
 
 const KINDS: &[Kind] = &[
     Kind { name: "BepInEx", needs: |p| under(p, &["bepinex/plugins/", "bepinex/patchers/"]), present: &["bepinex/core"], log: Some("bepinex/logoutput.log") },
-    Kind { name: "MelonLoader", needs: |p| p.starts_with("userlibs/"), present: &["melonloader"], log: Some("melonloader/latest.log") },
+    // Other loaders use a Mods or Plugins folder too, so a .dll there only counts when it names
+    // MelonLoader itself (`missing_in`).
+    Kind { name: "MelonLoader", needs: |p| p.starts_with("userlibs/") || melon_dll(p), present: &["melonloader"], log: Some("melonloader/latest.log") },
     Kind { name: "UE4SS", needs: |p| p.contains("/ue4ss/mods/") || (p.contains("/binaries/win64/mods/") && (p.ends_with(".lua") || p.ends_with("enabled.txt"))), present: &["*/ue4ss.dll"], log: Some("*/ue4ss.log") },
     Kind { name: "REFramework", needs: |p| p.starts_with("reframework/"), present: &["reframework/", "dinput8.dll"], log: Some("re2_framework_log.txt") },
     Kind { name: "an ASI loader", needs: |p| p.ends_with(".asi") && !p.contains("cyber_engine_tweaks"), present: &["*/dinput8.dll", "*/winmm.dll", "*/version.dll", "*/dsound.dll", "*/xinput1_3.dll", "*/vorbisfile.dll", "*/d3d9.dll", "*/d3d11.dll", "*/dxgi.dll", "*/scripthookv.dll"], log: None },
@@ -45,6 +47,18 @@ const KINDS: &[Kind] = &[
     Kind { name: "Cyber Engine Tweaks", needs: |p| p.starts_with("bin/x64/plugins/cyber_engine_tweaks/mods/"), present: &["bin/x64/plugins/cyber_engine_tweaks.asi"], log: Some("bin/x64/plugins/cyber_engine_tweaks/cyber_engine_tweaks.log") },
     Kind { name: "SMAPI", needs: |p| p.starts_with("mods/") && p.ends_with("/manifest.json"), present: &["stardewmoddingapi.exe", "stardewmoddingapi", "stardewmoddingapi.dll"], log: None },
 ];
+
+/// A .dll right inside Mods or Plugins, where MelonLoader looks for mods.
+fn melon_dll(p: &str) -> bool {
+    p.ends_with(".dll") && p.matches('/').count() == 1 && (p.starts_with("mods/") || p.starts_with("plugins/"))
+}
+
+/// The file has `what` in it (looked for in its first 32 MB).
+fn mentions(file: &Path, what: &[u8]) -> bool {
+    use std::io::Read;
+    let mut b = vec![];
+    fs::File::open(file).and_then(|f| f.take(32 * 1024 * 1024).read_to_end(&mut b)).is_ok() && b.windows(what.len()).any(|w| w == what)
+}
 
 /// A loader some of the profile's mods need that's neither in the game nor in the profile.
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -88,22 +102,30 @@ fn matches(have: &[String], want: &str) -> bool {
     }
 }
 
-/// The loaders the profile's mods need and that aren't there. `owners` are the files the profile
-/// puts in (lowercase, relative), so a loader that comes as one of its mods counts.
-pub fn missing(game_root: &Path, owners: &Owners) -> Vec<Missing> {
-    let mut game = files(game_root);
-    // Files the game had before the profile went in count, and so do the profile's own.
-    game.extend(owners.keys().cloned());
-    game.extend(owners.keys().filter_map(|k| k.rsplit_once('/').map(|(d, _)| format!("{d}/"))));
-    missing_in(&game, owners)
+/// What's in the game without the mods in it now (`ours_now`, lowercase: they come out when the
+/// profile goes in), plus the files the profile puts in.
+fn after(game_root: &Path, owners: &Owners, ours_now: &HashSet<String>) -> Vec<String> {
+    let mut have: Vec<String> = files(game_root).into_iter().filter(|f| !f.ends_with('/') && !ours_now.contains(f)).collect();
+    have.extend(owners.keys().cloned());
+    have
 }
 
-fn missing_in(have: &[String], owners: &Owners) -> Vec<Missing> {
+/// The profile's files: lowercase path → path and the winning mod's file.
+pub type Sources = HashMap<String, (String, PathBuf)>;
+
+/// The loaders the profile's mods need and that aren't there. `owners` are the files the profile
+/// puts in (lowercase, relative), so a loader that comes as one of its mods counts.
+pub fn missing(game: &str, game_root: &Path, owners: &Owners, sources: &Sources, ours_now: &HashSet<String>) -> Vec<Missing> {
+    missing_in(game, &after(game_root, owners, ours_now), owners, sources)
+}
+
+fn missing_in(game: &str, have: &[String], owners: &Owners, sources: &Sources) -> Vec<Missing> {
     let mut out = vec![];
-    for k in KINDS {
+    // Plenty of games have a Mods folder with manifest.json files; SMAPI is Stardew Valley's.
+    for k in KINDS.iter().filter(|k| k.name != "SMAPI" || game == "stardewvalley") {
         let mut users: BTreeMap<String, usize> = BTreeMap::new();
         for (file, (_, name)) in owners {
-            if (k.needs)(file) {
+            if (k.needs)(file) && (k.name != "MelonLoader" || !melon_dll(file) || sources.get(file).is_some_and(|(_, f)| mentions(f, b"MelonLoader"))) {
                 *users.entry(name.clone()).or_default() += 1;
             }
         }
@@ -120,9 +142,8 @@ fn missing_in(have: &[String], owners: &Owners) -> Vec<Missing> {
 }
 
 /// The loaders in the game (or the profile), by name.
-pub fn present(game_root: &Path, owners: &Owners) -> Vec<String> {
-    let mut have = files(game_root);
-    have.extend(owners.keys().cloned());
+pub fn present(game_root: &Path, owners: &Owners, ours_now: &HashSet<String>) -> Vec<String> {
+    let have = after(game_root, owners, ours_now);
     KINDS.iter().filter(|k| k.present.iter().any(|p| matches(&have, p))).map(|k| k.name.to_string()).collect()
 }
 
@@ -164,6 +185,9 @@ fn clues(line: &str) -> Vec<String> {
     let mut out = vec![];
     for raw in line.split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '(' | ')' | ',' | ';' | '`')) {
         let t = raw.trim_matches(|c: char| matches!(c, '[' | ']' | ':' | '.' | '<' | '>'));
+        // "main.lua:12" or "a.reds:6:1": the place in the file isn't part of its name.
+        let t = t.trim_end_matches(|c: char| c.is_ascii_digit() || c == ':');
+        let t = if t.is_empty() { raw } else { t };
         let low = t.to_lowercase();
         if [".dll", ".asi", ".lua", ".pak", ".reds", ".esp", ".esm", ".esl", ".js", ".cs"].iter().any(|e| low.ends_with(e)) {
             out.push(low.replace('\\', "/"));
@@ -186,13 +210,18 @@ const BAD: &[&str] = &["error", "exception", "failed", "fail to", "couldn't", "c
 /// Lines that say "error" but aren't trouble.
 const FINE: &[&str] = &["0 error", "no error", "errors: 0", "error handler", "error reporting"];
 
-/// The mod a clue points at: a file it put in, a folder of its, or its name.
+/// The mod a clue points at: a file it put in, a folder of its, or its name. A file name several
+/// mods have ("main.lua") points at none of them, unless the folders before it tell which.
 fn owner_of<'a>(owners: &'a Owners, clue: &str) -> Option<&'a (u64, String)> {
     let squash = |s: &str| s.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
     if clue.contains('.') {
-        let file = clue.rsplit('/').next().unwrap_or(clue);
-        if let Some(v) = owners.iter().find(|(k, _)| k.ends_with(clue) || k.rsplit('/').next() == Some(file)).map(|(_, v)| v) {
-            return Some(v);
+        let parts: Vec<&str> = clue.split('/').filter(|p| !p.is_empty()).collect();
+        for from in 0..parts.len() {
+            let tail = parts[from..].join("/");
+            let mut hits = owners.iter().filter(|(k, _)| **k == tail || k.ends_with(&format!("/{tail}"))).map(|(_, v)| v);
+            if let Some(first) = hits.next() {
+                return hits.all(|v| v.0 == first.0).then_some(first);
+            }
         }
     }
     let c = squash(clue);
@@ -234,7 +263,6 @@ fn short(line: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashMap;
 
     fn owners(list: &[(&str, u64, &str)]) -> Owners {
         list.iter().map(|(f, id, n)| (f.to_string(), (*id, n.to_string()))).collect::<HashMap<_, _>>()
@@ -243,16 +271,51 @@ mod tests {
     #[test]
     fn tells_which_loader_is_missing() {
         let o = owners(&[("bepinex/plugins/coolmod/coolmod.dll", 1, "Cool Mod"), ("data/skse/plugins/thing.dll", 2, "Thing"), ("textures/a.dds", 3, "Pretty")]);
-        let m = missing_in(&["game.exe".into()], &o);
+        let g = "skyrimspecialedition";
+        let none = Sources::new();
+        let m = missing_in(g, &["game.exe".into()], &o, &none);
         assert_eq!(m.iter().map(|x| x.loader.as_str()).collect::<Vec<_>>(), vec!["BepInEx", "SKSE"]);
         assert_eq!(m[0].mods, vec!["Cool Mod"]);
         // There already (in the game, or as one of the profile's mods): nothing to say.
-        let m = missing_in(&["bepinex/".into(), "bepinex/core/".into(), "bepinex/core/bepinex.dll".into(), "skse64_loader.exe".into()], &o);
+        let m = missing_in(g, &["bepinex/".into(), "bepinex/core/".into(), "bepinex/core/bepinex.dll".into(), "skse64_loader.exe".into()], &o, &none);
         assert!(m.is_empty(), "{m:?}");
         let o = owners(&[("pak/binaries/win64/ue4ss/mods/x/scripts/main.lua", 4, "X"), ("pak/binaries/win64/ue4ss.dll", 5, "UE4SS")]);
         let mut have: Vec<String> = vec![];
         have.extend(o.keys().cloned());
-        assert!(missing_in(&have, &o).is_empty());
+        assert!(missing_in(g, &have, &o, &none).is_empty());
+        // SMAPI is only Stardew Valley's.
+        let o = owners(&[("mods/x/manifest.json", 6, "X")]);
+        assert!(missing_in("valheim", &[], &o, &none).is_empty());
+        assert_eq!(missing_in("stardewvalley", &[], &o, &none)[0].loader, "SMAPI");
+    }
+
+    #[test]
+    fn a_loader_that_is_about_to_come_out_does_not_count() {
+        let game = tempfile::tempdir().unwrap();
+        fs::write(game.path().join("skse64_loader.exe"), "x").unwrap();
+        let o = owners(&[("data/skse/plugins/thing.dll", 2, "Thing")]);
+        let ours = HashSet::from(["skse64_loader.exe".to_string()]);
+        let look = |ours: &HashSet<String>| missing("skyrimspecialedition", game.path(), &o, &Sources::new(), ours).len();
+        assert_eq!((look(&HashSet::new()), look(&ours)), (0, 1));
+        // MelonLoader mods are told apart by what's in them.
+        let (a, b) = (game.path().join("a.dll"), game.path().join("b.dll"));
+        fs::write(&a, b"MZ .. MelonLoader ..").unwrap();
+        fs::write(&b, b"MZ .. SomethingElse ..").unwrap();
+        let o = owners(&[("mods/a.dll", 1, "Melon"), ("mods/b.dll", 2, "Other")]);
+        let s = Sources::from([("mods/a.dll".to_string(), ("Mods/a.dll".to_string(), a)), ("mods/b.dll".to_string(), ("Mods/b.dll".to_string(), b))]);
+        let m = missing("anygame", game.path(), &o, &s, &HashSet::new());
+        assert_eq!(m, vec![Missing { loader: "MelonLoader".into(), mods: vec!["Melon".into()] }]);
+    }
+
+    #[test]
+    fn a_file_name_many_mods_have_blames_the_right_one_or_nobody() {
+        let o = owners(&[("ue4ss/mods/betterhud/scripts/main.lua", 1, "Better HUD"), ("ue4ss/mods/nofog/scripts/main.lua", 2, "No Fog"), ("ue4ss/mods/fast/scripts/main.lua", 3, "Fast")]);
+        let who = |l: &str| errors_in(l, &o).into_iter().map(|e| e.0).collect::<Vec<_>>();
+        for _ in 0..20 {
+            assert_eq!(who("[Lua] error: attempt to index nil in Mods/BetterHUD/Scripts/main.lua:12"), vec![1]);
+            assert_eq!(who("Error: Z:\\Game\\ue4ss\\Mods\\NoFog\\Scripts\\main.lua:7: attempt to call a nil value"), vec![2]);
+            assert!(who("[Lua] error in main.lua:12: attempt to index nil").is_empty(), "could be any of the three");
+        }
     }
 
     #[test]

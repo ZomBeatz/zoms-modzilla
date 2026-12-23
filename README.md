@@ -51,7 +51,7 @@ Zom's Modzilla does what Vortex and Mod Organizer 2 do on Windows, made for Linu
 | **Downloads** | From Nexus Mods (one at a time, several at once, or matched to your account), Thunderstore, GameBanana, mod.io and CurseForge. Nexus Mods downloads resume after a dropped connection, a restart or sleep. |
 | **Collections** | Paste a collection's address, or use its button on the website: every file is queued, with a profile made from it. |
 | **Profiles and Play** | Sets of mods per game, in load order. **Play** puts them in (hard links, no extra space), starts the game, and only moves what changed when you switch. |
-| **A conflict check** | Overwritten files, missing requirements and plugin masters, mods packed a folder too deep, and the Steam launch options a loader needs under Proton. |
+| **A conflict check** | Overwritten files, missing requirements and plugin masters, mods packed a folder too deep, script extender mods for another version of the game, plugin limits, what Stardew Valley mods need, crash logs, and the Steam launch options a loader needs under Proton. |
 | **When a game won't start** | Quick exits compared with the last good run, mod loaders' logs read for you, **Find the problem mod**, and optional AI help with any service. |
 | **Game tools** | Script extenders (SKSE, F4SE…) started from Steam's Play, Visual C++ and .NET in the Proton prefix, xEdit and Nemesis run in the prefix, UE4SS and ReShade in one click. |
 | **Steam Deck** | Controller navigation, Add to Steam, Steam's keyboard, mods on the SD card, battery-aware downloads, and a [Decky Loader plugin](packaging/decky) for switching profiles. |
@@ -76,7 +76,7 @@ Zom's Modzilla does what Vortex and Mod Organizer 2 do on Windows, made for Linu
 - **Collections**: Paste a collection's address (or use its button on the website) to queue every file and get a profile made from it. Files you already have aren't downloaded again.
 - **Browse**: Trending, new and just-updated mods for each game, with pictures.
 - **Profiles and Play**: Sets of mods per game, in load order. Add a finished download to one in a click. Play unpacks what's still packed, puts the mods in the game's folder (hard links, game files kept aside and put back), switches Bethesda plugins on, and starts the game.
-- **Conflict check**: Runs by itself whenever a profile changes: which mods overwrite which files, plugins missing a master or loading too early, mods missing what they need (as listed on Nexus Mods), and mods that run code but haven't been updated since the game was.
+- **Conflict check**: Runs by itself whenever a profile changes: which mods overwrite which files, plugins missing a master or loading too early, mods missing what they need (as listed on Nexus Mods), script extender mods made for another version of the game, too many plugins, broken files, and mods that run code but haven't been updated since the game was. After a crash in Skyrim or Fallout 4, it reads the crash log and names the likeliest mods.
 - **Your own mod files**: Add a mod from another site, or your own, from its zip, 7z or rar file. It works like any other mod (but stays out of mod packs).
 - **Room on the drive**: Bars show how full the library's and each game's drives are. Downloads, unpacking and copying mods into a game check there's room first.
 - **Mod packs**: Share a profile as a small file listing its mods; opening one queues the downloads and makes the profile.

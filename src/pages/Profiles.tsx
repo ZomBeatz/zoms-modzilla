@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowDownUp, Bot, Camera, Merge, CirclePlay, FolderInput, SlidersHorizontal, ArrowDown, ClipboardPaste, Share2, SearchCheck, ArrowDownToLine, Columns2, History as HistoryIcon, X, ArrowUp, Check, ChevronDown, ChevronRight, Copy, FileDown, FileUp, GripVertical, Layers, Play, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, StickyNote, Trash2, Upload, Wand2 } from "lucide-react";
 import { rememberUpdates } from "../progress";
 import { NoteDialog } from "./NoteDialog";
-import { api, isDesktop, modUrl, openUrl, pickFile, pickSave, type Applied, type CheckReport, type Game, type PlayTime, type Profile, type StoredMod, type Update, on, playWithoutMods } from "../api";
+import { api, isDesktop, modUrl, openUrl, pickFile, pickSave, type Applied, type CheckReport, type Finding, type Game, type PlayTime, type Profile, type StoredMod, type Update, on, playWithoutMods } from "../api";
 import type { Ctx } from "../App";
 import { Cover, Hero } from "../art";
 import { fileLine, plural, when } from "../format";
@@ -25,7 +25,7 @@ import { SaveSnapshots } from "./SaveSnapshots";
 import { LOOT_GAMES, LootSort } from "./LootSort";
 import { Mo2Import } from "./Mo2Import";
 import { R2Import } from "./R2Import";
-import { problemCount } from "../problems";
+import { failedWords, problemCount } from "../problems";
 import { requestPlay } from "../SavesGate";
 import { TagChips, tagsIn, useTags } from "../tags";
 import { answer as halvingAnswer, halvingOf, roundMods, setHalving, start as startHalving, type Halving } from "../halving";
@@ -239,14 +239,14 @@ function CheckGroup({ tone, count, title, open, onToggle, children }: { tone: "e
 
 /** The conflict check: one summary line, which opens to a line per kind of problem. It starts
  *  closed, since Play asks first when there are problems; Show problems there opens it. */
-function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitchOff, onUpdate, onApply, onTry, tried, onUndoTry, canTry, checking, fixable, onFix, onGet, onAdd, onSwitchOn, onGetAll }: { profileId: string; report: CheckReport; gameName: string; gameDomain: string; onCopied: () => void; onSwitchOff: (modId: number) => void; onUpdate: (modId: number, name: string) => Promise<string>; onApply: () => void; onTry: (modIds: number[]) => Promise<void>; tried: { names: string[]; at: number } | null; onUndoTry: () => void; canTry: (modId: number) => boolean; checking: boolean; fixable: number; onFix: () => void; onGet: (modId: number) => void; onAdd: (modId: number) => void; onSwitchOn: (modId: number) => void; onGetAll: (modIds: number[]) => void }) {
+function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitchOff, onUpdate, onApply, onTry, tried, onUndoTry, canTry, checking, fixable, onFix, onGet, onAdd, onSwitchOn, onGetAll, onOptions }: { profileId: string; report: CheckReport; gameName: string; gameDomain: string; onCopied: () => void; onSwitchOff: (modId: number) => void; onUpdate: (modId: number, name: string) => Promise<string>; onApply: () => void; onTry: (modIds: number[]) => Promise<void>; tried: { names: string[]; at: number } | null; onUndoTry: () => void; canTry: (modId: number) => boolean; checking: boolean; fixable: number; onFix: () => void; onGet: (modId: number) => void; onAdd: (modId: number) => void; onSwitchOn: (modId: number) => void; onGetAll: (modIds: number[]) => void; onOptions: (modId: number) => void }) {
   const ok = problemCount(report) === 0;
   const needs = report.needs ?? [];
   const compat = report.compat ?? [];
   const by = (n: { neededBy: string[] }) => (n.neededBy.length > 2 ? `${n.neededBy.slice(0, 2).join(", ")} and ${n.neededBy.length - 2} more` : n.neededBy.join(" and "));
-  const fixCount = needs.filter((n) => ["notDownloaded", "notInProfile", "switchedOff"].includes(n.kind)).length + report.plugins.length + (report.launchFix ? 1 : 0) + (report.loadersMissing?.length ?? 0) + (report.misplaced?.length ?? 0) + (report.gameLog && !report.gameLog.beforeChange ? report.gameLog.issues.length : 0);
+  const fixCount = needs.filter((n) => ["notDownloaded", "notInProfile", "switchedOff"].includes(n.kind)).length + report.plugins.length + (report.launchFix ? 1 : 0) + (report.loadersMissing?.length ?? 0) + (report.misplaced?.length ?? 0) + (report.gameLog && !report.gameLog.beforeChange ? report.gameLog.issues.length : 0) + (report.findings ?? []).filter((f) => f.tone === "problem").length;
   const oldLog = report.gameLog?.beforeChange ? report.gameLog.issues.length : 0;
-  const warnCount = needs.filter((n) => !["notDownloaded", "notInProfile", "switchedOff"].includes(n.kind)).length + compat.length + (report.programs ?? []).length + report.missing.length + report.installers.length + oldLog + (report.gameLog?.assets?.length ?? 0);
+  const warnCount = needs.filter((n) => !["notDownloaded", "notInProfile", "switchedOff"].includes(n.kind)).length + compat.length + (report.programs ?? []).length + report.missing.length + report.installers.length + oldLog + (report.gameLog?.assets?.length ?? 0) + (report.findings ?? []).filter((f) => f.tone === "warning").length;
   // Problems open by themselves when there are few; warnings and conflicts start closed.
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [shown, setShown] = useState(false);
@@ -257,7 +257,9 @@ function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitc
   const [trying, setTrying] = useState(false);
   // Crash suspects: mods with problems during play just before it. At most three are offered to
   // switch off, and never one other mods need (that would take a lot more with it).
-  const near = (report.gameLog?.assets ?? []).filter((a) => a.nearCrash);
+  // A crash log names them itself (Skyrim, Fallout 4); Cyberpunk's come from its asset errors.
+  const named = report.gameLog?.crash?.suspects ?? [];
+  const near: { modId: number; modName: string }[] = named.length ? named : (report.gameLog?.assets ?? []).filter((a) => a.nearCrash);
   const suspects = near.filter((a) => canTry(a.modId)).slice(0, 3);
   const heldBack = near.filter((a) => !canTry(a.modId)).slice(0, 3);
   // The update button's progress and answer, kept in the card.
@@ -292,6 +294,48 @@ function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitc
             </button>
           </li>
         ));
+
+  const findingRows = (tone: Finding["tone"]) =>
+    (report.findings ?? [])
+      .filter((f) => f.tone === tone)
+      .map((f) => (
+        <li key={f.key} className={`check-row ${tone === "problem" ? "err-text" : "warn-text"}`}>
+          <span className="grow">
+            {f.modName && <b>{f.modName} </b>}
+            {f.text} <span className="muted">{f.detail}</span>
+          </span>
+          {f.actions.includes("switchOn") && f.target && (
+            <button className="btn sm" onClick={() => onSwitchOn(f.target!)}>
+              Switch on
+            </button>
+          )}
+          {f.actions.includes("add") && f.target && (
+            <button className="btn sm" onClick={() => onAdd(f.target!)}>
+              Add to profile
+            </button>
+          )}
+          {f.actions.includes("options") && f.modId && (
+            <button className="btn sm primary" onClick={() => onOptions(f.modId!)}>
+              Choose options
+            </button>
+          )}
+          {f.actions.includes("get") && f.modId && (
+            <button className="btn sm" onClick={() => onGet(f.modId!)}>
+              Get…
+            </button>
+          )}
+          {f.actions.includes("switchOff") && f.modId && (
+            <button className="btn sm" onClick={() => onSwitchOff(f.modId!)}>
+              Switch off
+            </button>
+          )}
+          {f.actions.includes("page") && f.modId && (
+            <button className="btn sm ghost" onClick={() => void openUrl(modUrl(gameDomain, f.modId!))}>
+              Open page
+            </button>
+          )}
+        </li>
+      ));
 
   const hasMore = fixCount + warnCount + report.conflicts.length + report.loadOrder.length > 0 || !!report.outOfDate || !!report.gameLog?.crash;
 
@@ -337,7 +381,7 @@ function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitc
           <AlertTriangle size={16} />
           <div className="grow">
             <b>
-              {gameName} crashed {when(report.gameLog.crash.at)}, {report.gameLog.crash.minutes} min in{report.gameLog.beforeChange ? " (before your last change)" : ""}.
+              {gameName} crashed {when(report.gameLog.crash.at)}{report.gameLog.crash.minutes != null && (report.gameLog.crash.minutes ? `, ${report.gameLog.crash.minutes} min in` : ", right after starting")}{report.gameLog.beforeChange ? " (before your last change)" : ""}.
             </b>
             <div className="small">
               {report.gameLog.crash.outOfMemory
@@ -346,7 +390,19 @@ function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitc
                   ? "It happened in the game's own code, not a mod's program: usually something a mod loaded (an outfit, a mesh, an appearance)."
                   : "A crash reporter recorded where it happened."}
               {report.gameLog.crash.place && <span className="muted"> ({report.gameLog.crash.place})</span>}{" "}
-              {suspects.length + heldBack.length > 0
+              {named.length > 0
+                ? <>
+                    Its crash log points at {named.length === 1 ? "this mod" : "these mods, the likeliest first"} (a good guess, not proof):
+                    <ul className="crash-suspects">
+                      {named.map((s) => (
+                        <li key={s.modId}>
+                          <b>{s.modName}</b> <span className="muted">{s.why}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {heldBack.length > 0 && <>Other mods need {heldBack.map((a) => a.modName).join(", ")}, so {heldBack.length === 1 ? "it isn't" : "they aren't"} switched off for you.</>}
+                  </>
+                : suspects.length + heldBack.length > 0
                 ? <>Mods that had problems while you played, in the five minutes before: <b>{[...suspects, ...heldBack].map((a) => a.modName).join(", ")}</b>.{heldBack.length > 0 && <> Other mods need {heldBack.map((a) => a.modName).join(", ")}, so {heldBack.length === 1 ? "it isn't" : "they aren't"} switched off for you.</>}</>
                 : "No mod reported a problem while you played before it, so the logs can't name one. Think about what you were doing then, and test by switching off the mods for that (outfits, character creator, vehicles), half at a time."}
             </div>
@@ -391,6 +447,7 @@ function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitc
         </div>
       )}
       <CheckGroup tone="err" count={fixCount} title={fixCount === 1 ? "Problem that stops a mod working" : "Problems that stop mods working"} open={isOpen("fix", fixCount <= 4)} onToggle={() => toggle("fix", fixCount <= 4)}>
+        {findingRows("problem")}
         {report.gameLog && !report.gameLog.beforeChange && logRows}
         {(report.loadersMissing ?? []).map((l) => (
           <li key={`loader${l.loader}`} className="check-row err-text">
@@ -506,6 +563,7 @@ function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitc
             </span>
           </li>
         )}
+        {findingRows("warning")}
         {oldLog > 0 && logRows}
         {(report.gameLog?.assets ?? []).map((a) => (
           <li key={`asset${a.modId}`} className="check-row warn-text">
@@ -633,7 +691,9 @@ function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitc
       </CheckGroup>
       {report.loadOrder.length > 0 && (
         <details className="check-group">
-          <summary className="small muted">Plugin load order ({report.loadOrder.length})</summary>
+          <summary className="small muted">
+            Plugin load order ({report.loadOrder.length}){report.pluginCount && ` · ${report.pluginCount.full} of ${report.pluginCount.maxFull} plugins${report.pluginCount.maxLight ? `, and ${report.pluginCount.light} light ones` : ""}, with the game's own`}
+          </summary>
           <ol className="mono small">
             {report.loadOrder.map((p) => (
               <li key={p}>{p}</li>
@@ -937,7 +997,7 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
     }
   };
   const appliedWords = (a: Applied) =>
-    `${plural(a.mods, "mod")} in place (${plural(a.files, "file")}${a.plugins ? `, ${plural(a.plugins, "plugin")} on` : ""}${a.backedUp ? `, ${plural(a.backedUp, "game file")} kept aside` : ""})`;
+    a.failed?.length ? failedWords(a) : `${plural(a.mods, "mod")} in place (${plural(a.files, "file")}${a.plugins ? `, ${plural(a.plugins, "plugin")} on` : ""}${a.backedUp ? `, ${plural(a.backedUp, "game file")} kept aside` : ""})`;
 
   /** Move a profile in this game's list (dragged), keeping other games' profiles where they are. */
   const moveProfile = (from: number, to: number) => {
@@ -1456,6 +1516,11 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
                     const m = mods.find((x) => x.game === open.game && x.modId === modId);
                     const f = m && [...m.files].sort((a, b) => b.downloadedAt - a.downloadedAt)[0];
                     if (m && f) void save({ ...open, mods: [...open.mods, { modId, fileId: f.fileId, enabled: true }] }).then(() => toast(`Added “${m.name}” to “${open.name}”`));
+                  }}
+                  onOptions={(modId) => {
+                    const mod = mods.find((x) => x.game === open.game && x.modId === modId);
+                    const fileId = open.mods.find((x) => x.modId === modId && x.enabled)?.fileId;
+                    if (mod && fileId) setInstalling({ mod, fileId });
                   }}
                   onSwitchOn={(modId) => void save({ ...open, mods: open.mods.map((x) => (x.modId === modId ? { ...x, enabled: true } : x)) })}
                   onUpdate={async (modId, name) => {

@@ -118,6 +118,15 @@ pub struct Installer {
     root: PathBuf,
 }
 
+/// The mod itself, when all of it is inside one folder named FOMOD that isn't an installer.
+pub fn unwrapped(unpacked: &Path) -> PathBuf {
+    let entries: Vec<_> = fs::read_dir(unpacked).into_iter().flatten().flatten().collect();
+    match entries.as_slice() {
+        [only] if only.file_name().to_string_lossy().eq_ignore_ascii_case("fomod") && only.path().is_dir() && config_path(unpacked).is_none() => only.path(),
+        _ => unpacked.to_path_buf(),
+    }
+}
+
 /// The folder holding `fomod/ModuleConfig.xml` in an unpacked mod (the mod's top folder or one
 /// to three folders down), if it has an installer.
 pub fn root(unpacked: &Path) -> Option<PathBuf> {
@@ -126,7 +135,13 @@ pub fn root(unpacked: &Path) -> Option<PathBuf> {
         let entries: Vec<_> = fs::read_dir(&dir).ok()?.flatten().collect();
         if let Some(f) = entries.iter().find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case("fomod") && e.path().is_dir()) {
             let has = fs::read_dir(f.path()).ok()?.flatten().any(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case("moduleconfig.xml"));
-            return has.then_some(dir);
+            if has {
+                return Some(dir);
+            }
+            // The whole mod inside a folder its author named FOMOD: its installer is further in.
+            if entries.len() > 1 {
+                return None;
+            }
         }
         match entries.as_slice() {
             [only] if only.path().is_dir() => dir = only.path(),

@@ -26,4 +26,14 @@ describe("problemsOf", () => {
     const r: CheckReport = { ...clean, gameLog: { at: 1, beforeChange: true, issues: [{ modId: 1, modName: "A", kind: "oldPlugin", detail: "old" }] } };
     expect(problemsOf(r)).toEqual([]);
   });
+
+  it("lists missing loaders, misplaced files and findings", () => {
+    const r: CheckReport = {
+      ...clean,
+      loadersMissing: [{ loader: "SKSE", mods: ["A"] }],
+      misplaced: [{ modId: 3, modName: "Deep", extra: "x", lands: "Data/x/textures", should: "Data/textures" }],
+      findings: [{ key: "smapi-need:a.b", tone: "problem", text: "C needs B, which is switched off in this profile.", detail: "d", actions: ["switchOn"], target: 7 }],
+    };
+    expect(problemsOf(r).map((x) => [x.key, x.fix])).toEqual([["loader:SKSE", undefined], ["placed:3", undefined], ["smapi-need:a.b", "auto"]]);
+  });
 });

@@ -104,7 +104,7 @@ export const GUIDES: { id: string; title: string; body: (go: Ctx["go"]) => React
       <ul>
         <li>Press <b>Play</b> in Zom's Modzilla (or Put mods in without starting on the profile) before starting from Steam: that's when mods go in.</li>
         <li>
-          Run <b>Check for conflicts</b> on the profile: it finds mods packed a folder too deep, missing requirements and plugins, and loaders that need a Steam launch option under Proton.
+          Run <b>Check for conflicts</b> on the profile: it finds mods packed a folder too deep or never set up, broken files, missing requirements and plugins, script extender mods made for another version of the game, and loaders that need a Steam launch option under Proton. After a crash in Skyrim or Fallout 4, it reads the crash log and names the likeliest mods.
         </li>
         <li>Script extender mods (SKSE, F4SE…) need the extender started: see the next guide.</li>
         <li>

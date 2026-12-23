@@ -489,6 +489,7 @@ img.blurred { filter: blur(14px) saturate(0.6); transform: scale(1.08); }
 .crash-box { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 6px 0 4px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--zb-danger) 50%, transparent); background: color-mix(in srgb, var(--zb-danger) 10%, transparent); font-size: 13px; }
 .crash-box > svg { color: var(--zb-danger); flex-shrink: 0; margin-top: 2px; }
 .crash-box .small { margin-top: 3px; line-height: 1.45; }
+.crash-suspects { margin: 4px 0; padding-left: 18px; }
 .crash-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 
 /* Profiles: dragging in the list */

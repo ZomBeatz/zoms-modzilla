@@ -17,9 +17,14 @@ describe("problems", () => {
       loadersMissing: [{ loader: "SKSE", mods: ["A"] }],
       misplaced: [{ modId: 3, modName: "Deep", extra: "x", lands: "", should: "" }],
       gameLog: { at: 1, issues: [{ modId: 4, modName: "D", kind: "scripts", detail: "Bad." }] },
+      findings: [
+        { key: "gone:5", tone: "problem", modId: 5, modName: "E", text: "has no files.", detail: "", actions: [] },
+        { key: "plugin-near", tone: "warning", text: "Close to the limit.", detail: "", actions: [] },
+      ],
     };
-    expect(problemCount(r)).toBe(6);
-    expect(problemLines(r)).toHaveLength(6);
+    expect(problemCount(r)).toBe(7);
+    expect(problemLines(r)).toHaveLength(7);
+    expect(problemLines(r)).toContain("E has no files.");
     expect(problemLines(r)[0]).toBe("Core is switched off, and A and 1 more need it.");
   });
   it("leaves out what the log said before the profile changed", () => {

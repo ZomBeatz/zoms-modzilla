@@ -20,6 +20,7 @@ mod art;
 mod backup;
 mod bg3;
 mod check;
+mod crashlogs;
 mod collections;
 mod deploy;
 mod disk;
@@ -50,6 +51,7 @@ mod nexus;
 mod nxm;
 mod order;
 mod power;
+mod pe;
 mod prefix;
 mod profiles;
 mod queue;
@@ -57,11 +59,13 @@ mod remote;
 mod release;
 mod requirements;
 mod saves;
+mod smapineeds;
 mod snapshots;
 mod settings;
 mod steamshortcut;
 mod system;
 mod updates;
+mod versions;
 
 use nexus::{FileInfo, ModInfo, Nexus, RateLimit, User};
 use queue::{Job, Queue};
@@ -1596,6 +1600,14 @@ fn game_target(app: &App, domain: &str) -> Res<(PathBuf, String, Option<PathBuf>
     Ok((root, folder, prefix, g))
 }
 
+/// The files mods have in the game now (lowercase), other than ones standing in for a file of the
+/// game's own: once the mods are out, the game's own is back.
+fn mods_files(data: &Path, game: &str) -> HashSet<String> {
+    let d = deploy::deployed(data, game);
+    let own: HashSet<String> = d.backups.iter().map(|f| f.to_lowercase()).collect();
+    d.files.iter().map(|f| f.to_lowercase()).filter(|f| !own.contains(f)).collect()
+}
+
 #[tauri::command]
 async fn profile_check(app: State<'_, App>, id: String) -> Res<check::Report> {
     let p = find_profile(&app, &id)?;
@@ -1604,16 +1616,22 @@ async fn profile_check(app: State<'_, App>, id: String) -> Res<check::Report> {
         Ok((r, f, _, _)) => (Some(r), f),
         Err(_) => (None, deploy::default_mod_folder(&p.game).unwrap_or("").to_string()),
     };
-    let ours: HashSet<String> = deploy::deployed(&app.data_dir, &p.game).files.iter().map(|f| f.to_lowercase()).collect();
+    let ours = mods_files(&app.data_dir, &p.game);
+    let ours2 = ours.clone();
     let p2 = p.clone();
     let data2 = app.data_dir.clone();
+    let plugins_txt = list_games(&app).into_iter().find(|g| g.domain == p.game).and_then(|g| g.proton_prefix).zip(deploy::plugins_txt(&p.game)).map(|(pfx, (dir, _))| PathBuf::from(pfx).join("drive_c/users/steamuser/AppData/Local").join(dir).join("plugins.txt"));
     let (mut report, mods) = tokio::task::spawn_blocking(move || {
+        let ours = ours2;
         let mods = library::list(&lib);
         let mut r = check::check(&p2, &mods, &folder, root.as_deref(), &ours);
         // Mod loaders, told apart by their files, so a game never seen before gets the same help.
         if let Some(root) = root.as_deref() {
-            r.loaders_missing = loaders::missing(root, &r.owners);
-            r.loaders = loaders::present(root, &r.owners);
+            r.loaders_missing = loaders::missing(&p2.game, root, &r.owners, &r.sources, &ours);
+            r.loaders = loaders::present(root, &r.owners, &ours);
+            check::count_plugins(&mut r, &p2.game, root, &folder, &ours, plugins_txt.as_deref());
+            versions::check(&mut r, &p2.game, root, &folder, &ours);
+            smapineeds::check(&mut r, &p2, &mods, root, &folder, &ours);
         }
         check::use_order(&mut r, &loot::saved(&data2, &p2.id));
         (r, mods)
@@ -1636,40 +1654,40 @@ async fn profile_check(app: State<'_, App>, id: String) -> Res<check::Report> {
             }
             let updated = list_games(&app).into_iter().find(|g| g.domain == p.game).and_then(|g| g.last_updated);
             check::add_requirements(&mut report, &p, &mods, &facts, updated);
+            check::say_once(&mut report);
         }
     }
     // What the game's logs said the last time it started with this profile in it (only logs
     // written after the mods went in).
     let placed = deploy::deployed(&app.data_dir, &p.game);
     if placed.profile_id.as_deref() == Some(p.id.as_str()) {
-        // The files the profile would put in, against the ones in the game now.
-        let now: HashSet<String> = placed.files.iter().map(|f| f.to_lowercase()).collect();
-        let want: HashSet<&String> = report.owners.keys().collect();
-        report.out_of_date = want.len() != now.len() || want.iter().any(|f| !now.contains(f.as_str()));
-        // Same files, but is each one the copy from the mod that wins it now? (A changed order
-        // or a new file of a mod changes that without changing any file name.)
+        // The files the profile would put in, against the ones in the game now: the same ones,
+        // each from the mod that wins it now, and the plugins in the same order.
+        report.out_of_date = !placed.plugins.is_empty() && placed.plugins != report.load_order;
         if !report.out_of_date {
             if let Some(root) = list_games(&app).into_iter().find(|g| g.domain == p.game).and_then(|g| g.path) {
-                let sources: Vec<(String, PathBuf)> = report.sources.values().cloned().collect();
-                report.out_of_date = tokio::task::spawn_blocking(move || {
-                    use std::os::unix::fs::MetadataExt;
-                    sources.iter().any(|(rel, from)| match (fs::metadata(Path::new(&root).join(rel)), fs::metadata(from)) {
-                        (Ok(g), Ok(m)) if g.dev() == m.dev() => g.ino() != m.ino(),
-                        (Ok(g), Ok(m)) => g.len() != m.len(),
-                        _ => false,
-                    })
-                })
-                .await
-                .unwrap_or(false);
+                let (data, game, sources) = (app.data_dir.clone(), p.game.clone(), report.sources.clone());
+                report.out_of_date = tokio::task::spawn_blocking(move || !deploy::up_to_date(&data, &game, Path::new(&root), &sources)).await.unwrap_or(false);
             }
         }
         if let Some(root) = list_games(&app).into_iter().find(|g| g.domain == p.game).and_then(|g| g.path) {
             let manifest = app.data_dir.join("deployed").join(format!("{}.json", library::safe_name(&p.game)));
             let since = fs::metadata(&manifest).ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
-            let owners = std::mem::take(&mut report.owners);
+            let owners = report.owners.clone();
             let sources = std::mem::take(&mut report.sources);
+            let game = p.game.clone();
             let prefix = list_games(&app).into_iter().find(|g| g.domain == p.game).and_then(|g| g.proton_prefix).map(PathBuf::from);
-            report.game_log = tokio::task::spawn_blocking(move || gamelogs::read(Path::new(&root), &owners, &sources, prefix.as_deref(), since)).await.ok().flatten().filter(|l| !l.issues.is_empty() || !l.assets.is_empty() || l.crash.is_some() || l.smapi.as_ref().is_some_and(|s| !s.broken.is_empty() || !s.updates.is_empty()));
+            report.game_log = tokio::task::spawn_blocking(move || gamelogs::read(&game, Path::new(&root), &owners, &sources, prefix.as_deref(), since)).await.ok().flatten().filter(|l| !l.issues.is_empty() || !l.assets.is_empty() || l.crash.is_some() || l.smapi.as_ref().is_some_and(|s| !s.broken.is_empty() || !s.updates.is_empty()));
+            // How far into a run a crash was, and not at all once a later run went fine.
+            let runs = runs::list(&app.data_dir, &p.id);
+            if let Some(l) = report.game_log.as_mut() {
+                if l.crash.as_ref().is_some_and(|c| runs.iter().any(|r| r.start > c.at && r.good())) {
+                    l.crash = None;
+                }
+                if let Some(c) = l.crash.as_mut().filter(|c| c.minutes.is_none()) {
+                    c.minutes = runs.iter().rev().find(|r| r.start <= c.at && c.at <= r.start + r.secs + 180).map(|r| (c.at - r.start) / 60);
+                }
+            }
         }
     }
     // Under Proton, loader DLLs (RED4ext's winmm.dll, …) only run when the launch options say so.
@@ -1680,8 +1698,9 @@ async fn profile_check(app: State<'_, App>, id: String) -> Res<check::Report> {
     }
     if let Some(g) = list_games(&app).into_iter().find(|g| g.domain == p.game) {
         if let (Some(app_id), Some(_), Some(path)) = (g.steam_app_id, g.proton_prefix.as_ref(), g.path.clone()) {
+            let files: Vec<String> = report.owners.keys().filter(|k| k.ends_with(".dll")).cloned().collect();
             let dll_fix = tokio::task::spawn_blocking(move || {
-                let dlls = launchopts::proxy_dlls(Path::new(&path));
+                let dlls = launchopts::proxy_dlls(Path::new(&path), &files.iter().map(String::as_str).collect::<Vec<_>>(), &ours);
                 if dlls.is_empty() {
                     return None;
                 }
@@ -1695,7 +1714,7 @@ async fn profile_check(app: State<'_, App>, id: String) -> Res<check::Report> {
             }
         }
     }
-    let blocking = |r: &check::Report| r.plugins.len() + usize::from(r.launch_fix.is_some()) + r.game_log.as_ref().filter(|l| !l.before_change).map(|l| l.issues.len()).unwrap_or(0) + r.needs.iter().filter(|n| matches!(n.kind.as_str(), "notDownloaded" | "notInProfile" | "switchedOff")).count();
+    let blocking = |r: &check::Report| r.plugins.len() + usize::from(r.launch_fix.is_some()) + r.game_log.as_ref().filter(|l| !l.before_change).map(|l| l.issues.len()).unwrap_or(0) + r.needs.iter().filter(|n| matches!(n.kind.as_str(), "notDownloaded" | "notInProfile" | "switchedOff")).count() + r.loaders_missing.len() + r.misplaced.len() + r.findings.iter().filter(|f| f.tone == "problem").count();
     let before = app.checks.lock().unwrap().insert(p.id.clone(), report.clone());
     activity::tell("checks:changed");
     if let Some(b) = before {
@@ -1877,6 +1896,9 @@ async fn apply_profile(app: &App, id: &str) -> Res<deploy::Applied> {
     .map_err(|e| e.to_string())??;
     if let Err(e) = history::note(&app.data_dir, &p, queue::now()) {
         log::warn(&format!("Couldn't note a restore point: {e}"));
+    }
+    for f in applied.failed.iter().take(20) {
+        log::warn(&format!("Didn't get into the game: {} ({})", f.file, f.mod_name));
     }
     Ok(applied)
 }
@@ -2080,6 +2102,10 @@ async fn profile_play(handle: AppHandle, app: State<'_, App>, id: String) -> Res
     activity::set_state(&p.game, "applying", Some(&p.name), None);
     let result = async {
         let applied = apply_profile(&app, &id).await?;
+        // Files that didn't get in: say so instead of starting a game with half its mods.
+        if let Some(f) = applied.failed.first() {
+            return Err(format!("{} of the mods' files didn't get into the game, like {} from {}. The game wasn't started. Check that its drive has room and isn't read-only, then press Play again.", applied.failed.len(), f.file, f.mod_name));
+        }
         let (_, _, _, g) = game_target(&app, &p.game)?;
         // A snapshot of the saves about to be played, when asked for, before the game can
         // write to them (never stops Play).
@@ -3015,7 +3041,7 @@ async fn loot_sort(app: State<'_, App>, id: String) -> Res<LootProposal> {
     let data = app.data_dir.clone();
     tokio::task::spawn_blocking(move || {
         let mods = library::list(&lib);
-        let mut r = check::check(&p, &mods, &folder, Some(&root), &HashSet::new());
+        let mut r = check::check(&p, &mods, &folder, Some(&root), &mods_files(&data, &p.game));
         check::use_order(&mut r, &loot::saved(&data, &p.id));
         let files: std::collections::HashMap<String, PathBuf> = r.plugin_files.iter().map(|(n, _, f)| (n.to_lowercase(), f.clone())).collect();
         let plugins: Vec<loot::Plugin> = r

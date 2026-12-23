@@ -61,6 +61,11 @@
     <mediatype>x-scheme-handler/nxm</mediatype>
   </provides>
   <releases>
+    <release version="0.0.9" date="2026-12-22">
+      <description>
+        <p>The check finds far more of what breaks a modded game, with fewer false alarms.</p>
+      </description>
+    </release>
     <release version="0.0.8" date="2026-12-22">
       <description>
         <p>Browse GameBanana, mod.io and CurseForge too, and search the rebuilt Settings page.</p>

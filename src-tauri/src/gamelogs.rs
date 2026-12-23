@@ -53,8 +53,8 @@ pub struct AssetIssue {
 #[serde(rename_all = "camelCase")]
 pub struct Crash {
     pub at: u64,
-    /// Minutes into the run.
-    pub minutes: u64,
+    /// Minutes into the run, when known.
+    pub minutes: Option<u64>,
     /// Where it happened, when a crash reporter said ("Cyberpunk2077.exe+0x500AA5").
     #[serde(skip_serializing_if = "Option::is_none")]
     pub place: Option<String>,
@@ -62,6 +62,18 @@ pub struct Crash {
     /// something a mod loaded (an outfit, a mesh) rather than a mod's code.
     pub in_game_code: bool,
     pub out_of_memory: bool,
+    /// Mods a crash log points at, most likely first (Skyrim and Fallout 4).
+    #[serde(default)]
+    pub suspects: Vec<Suspect>,
+}
+
+/// A mod a crash log points at, and what in it does.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Suspect {
+    pub mod_id: u64,
+    pub mod_name: String,
+    pub why: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -192,7 +204,7 @@ fn owner_of_folder<'a>(owners: &'a Owners, folder: &str) -> Option<&'a (u64, Str
 
 /// Read the last run's logs. Ones written before `since` (when the mods last went in) are still
 /// read, and marked, since a problem the person hasn't changed anything about is still there.
-pub fn read(game_root: &Path, owners: &Owners, sources: &HashMap<String, (String, PathBuf)>, prefix: Option<&Path>, since: u64) -> Option<GameLog> {
+pub fn read(game: &str, game_root: &Path, owners: &Owners, sources: &HashMap<String, (String, PathBuf)>, prefix: Option<&Path>, since: u64) -> Option<GameLog> {
     let since_change = since;
     let since = 0;
     let name = game_root.file_name()?.to_string_lossy().into_owned();
@@ -277,6 +289,14 @@ pub fn read(game_root: &Path, owners: &Owners, sources: &HashMap<String, (String
             c.in_game_code = ours;
         }
         c
+    });
+    // Skyrim and Fallout 4: the newest log of a crash logger.
+    let crash = crash.or_else(|| {
+        let (path, t) = crate::crashlogs::newest(game, game_root, prefix)?;
+        if fs::metadata(&path).ok()?.len() > 20 * 1024 * 1024 {
+            return None;
+        }
+        crate::crashlogs::read(&String::from_utf8_lossy(&fs::read(&path).ok()?), t, owners)
     });
     if let Some(c) = &crash {
         at = at.max(c.at);
@@ -556,7 +576,7 @@ fn crash_info(path: &Path, started: u64) -> Option<Crash> {
     let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).ok()?).ok()?;
     let pm = &v["Data"]["postMortem"];
     let secs = pm["sessionLength"].as_f64().unwrap_or(0.0);
-    Some(Crash { at: t, minutes: (secs / 60.0).round() as u64, place: None, in_game_code: false, out_of_memory: pm["isOom"].as_bool().unwrap_or(false) })
+    Some(Crash { at: t, minutes: Some((secs / 60.0).round() as u64), place: None, in_game_code: false, out_of_memory: pm["isOom"].as_bool().unwrap_or(false), suspects: vec![] })
 }
 
 /// What a crash reporter (AppearanceRuntimePlugin's CrashProbe) said, for a crash at `at`.
@@ -793,13 +813,13 @@ mod tests {
         owners.insert("r6/scripts/nightcitytrafficoverhaul/tags.reds".into(), (25552, "Night City Traffic Overhaul".into()));
         owners.insert("r6/scripts/lonely/a.reds".into(), (7, "Lonely".into()));
         let none = HashMap::new();
-        let log = read(&g, &owners, &none, None, 0).unwrap();
+        let log = read("cyberpunk2077", &g, &owners, &none, None, 0).unwrap();
         let got: Vec<(u64, &str, Option<u64>)> = log.issues.iter().map(|i| (i.mod_id, i.kind.as_str(), i.other_id)).collect();
         assert!(got.contains(&(30296, "oldPlugin", None)), "{got:?}");
         assert!(got.contains(&(25873, "needsNewer", Some(25552))), "{got:?}");
         assert!(got.contains(&(7, "needsMod", None)), "{got:?}");
         assert!(!got.iter().any(|(id, k, _)| *id == 30296 && *k != "oldPlugin"), "its own native half isn't a second problem");
-        assert!(read(&g, &owners, &none, None, u64::MAX).unwrap().before_change, "logs from before the mods went in are marked");
+        assert!(read("cyberpunk2077", &g, &owners, &none, None, u64::MAX).unwrap().before_change, "logs from before the mods went in are marked");
         assert!(!log.before_change);
     }
 

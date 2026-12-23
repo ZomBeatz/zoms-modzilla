@@ -37,4 +37,10 @@ describe("auto fix", () => {
     expect(r.done).toHaveLength(4);
     expect(r.download).toEqual([5]);
   });
+  it("switches on and adds what a mod's own manifest needs", () => {
+    const p: Profile = { id: "p", name: "P", game: "g", mods: [{ modId: 3, fileId: 30, enabled: false }] };
+    const f = (target: number, what: "switchOn" | "add") => ({ key: `${target}`, tone: "problem" as const, text: "", detail: "", actions: [what], target });
+    const r = autoFix(p, [lib("g", 3, 30), lib("g", 4, 40)], { needs: [], findings: [f(3, "switchOn"), f(4, "add")] } as unknown as CheckReport);
+    expect(r.profile.mods).toEqual([{ modId: 3, fileId: 30, enabled: true }, { modId: 4, fileId: 40, enabled: true }]);
+  });
 });

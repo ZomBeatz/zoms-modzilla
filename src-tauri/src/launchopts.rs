@@ -13,7 +13,7 @@ use std::{
 };
 
 /// DLL names mod loaders stand in for.
-const PROXIES: &[&str] = &["winmm", "version", "dxgi", "d3d11", "d3d9", "dinput8", "xinput1_3", "xinput1_4", "dsound", "winhttp", "bink2w64", "dwmapi", "opengl32"];
+const PROXIES: &[&str] = &["winmm", "version", "dxgi", "d3d11", "d3d9", "dinput8", "xinput1_3", "xinput1_4", "dsound", "winhttp", "dwmapi", "opengl32"];
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -25,9 +25,11 @@ pub struct LaunchFix {
     pub suggested: String,
 }
 
-/// Stand-in DLLs in the game folder (its top and up to three folders down).
-pub fn proxy_dlls(root: &Path) -> Vec<String> {
-    let mut found = vec![];
+/// Stand-in DLLs the game folder has once the profile is in (its top and up to three folders
+/// down): the profile's own `files`, and those there now that no mod put there (`ours_now`).
+pub fn proxy_dlls(root: &Path, files: &[&str], ours_now: &std::collections::HashSet<String>) -> Vec<String> {
+    let stand_in = |rel: &str| rel.rsplit('/').next().and_then(|n| n.strip_suffix(".dll")).filter(|s| PROXIES.contains(s)).map(str::to_string);
+    let mut found: Vec<String> = files.iter().filter(|f| f.matches('/').count() <= 3).filter_map(|f| stand_in(f)).collect();
     let mut stack = vec![(root.to_path_buf(), 0)];
     while let Some((d, depth)) = stack.pop() {
         let Ok(rd) = fs::read_dir(&d) else { continue };
@@ -37,15 +39,15 @@ pub fn proxy_dlls(root: &Path) -> Vec<String> {
             if t.is_dir() && depth < 3 && !name.starts_with('.') {
                 stack.push((e.path(), depth + 1));
             } else if t.is_file() {
-                if let Some(stem) = name.strip_suffix(".dll") {
-                    if PROXIES.contains(&stem) && !found.iter().any(|f| f == stem) {
-                        found.push(stem.to_string());
-                    }
+                let rel = e.path().strip_prefix(root).map(|r| r.to_string_lossy().to_lowercase()).unwrap_or_default();
+                if let Some(stem) = stand_in(&rel).filter(|_| !ours_now.contains(&rel)) {
+                    found.push(stem);
                 }
             }
         }
     }
     found.sort();
+    found.dedup();
     found
 }
 
@@ -187,6 +189,6 @@ mod tests {
         fs::write(dir.path().join("bin/x64/winmm.dll"), b"x").unwrap();
         fs::write(dir.path().join("bin/x64/Version.dll"), b"x").unwrap();
         fs::write(dir.path().join("bin/x64/game.dll"), b"x").unwrap();
-        assert_eq!(proxy_dlls(dir.path()), vec!["version", "winmm"]);
+        assert_eq!(proxy_dlls(dir.path(), &["dxgi.dll", "a/b/c/d/dsound.dll", "data/x.dll"], &["bin/x64/version.dll".to_string()].into()), vec!["dxgi", "winmm"]);
     }
 }

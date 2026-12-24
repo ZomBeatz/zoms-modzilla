@@ -229,6 +229,9 @@ pub struct Report {
     /// Everything else found, in words.
     #[serde(default)]
     pub findings: Vec<Finding>,
+    /// Mods waiting for installer options that the profile's collection may have.
+    #[serde(default)]
+    pub collection_choices: usize,
     /// How many plugins count toward the game's limits (Bethesda games).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plugin_count: Option<PluginCount>,

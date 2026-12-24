@@ -498,6 +498,8 @@ export interface CheckReport {
   misplaced?: { modId: number; modName: string; extra: string; lands: string; should: string }[];
   /** Everything else found: broken or missing files, versions that don't fit, too many plugins. */
   findings?: Finding[];
+  /** Mods waiting for installer options that the profile's collection may have. */
+  collectionChoices?: number;
   /** Plugins that load, against the game's limits (Bethesda games). */
   pluginCount?: { full: number; maxFull: number; light: number; maxLight: number };
 }
@@ -894,6 +896,8 @@ export const api = {
   orderProfiles: (ids: string[]) => call<Profile[]>("profiles_order", { ids }),
   layers: (id: string) => call<Layers>("profile_layers", { id }),
   /** Look up the collection at the profile's revision so your changes can be told apart (one request). */
+  /** Set up the mods waiting for installer options the way the profile's collection has them. */
+  useChoices: (id: string) => call<{ done: string[]; left: string[] }>("profile_use_choices", { id }),
   linkCollection: (id: string) => call<Layers>("profile_collection_link", { id }),
   /** What moving to the newest revision would do (one request); with apply, move to `revision`. */
   collectionUpdate: (id: string, apply: boolean, revision?: number | null) => call<CollectionUpdate>("profile_collection_update", { id, apply, revision: revision ?? null }),

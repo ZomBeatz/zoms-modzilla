@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-profile-use-choices"
+description = "Enables the profile_use_choices command without any pre-configured scope."
+commands.allow = ["profile_use_choices"]
+
+[[permission]]
+identifier = "deny-profile-use-choices"
+description = "Denies the profile_use_choices command without any pre-configured scope."
+commands.deny = ["profile_use_choices"]

@@ -10,7 +10,7 @@ use std::{collections::BTreeMap, fs, path::Path};
 
 /// Files kept, by where they live: "config/…" or "data/…". Only these are ever written back.
 const CONFIG: &[&str] = &["settings.json", "profiles.json", "notes.json", "mod-tags.json"];
-const DATA: &[&str] = &["playtime.json", "ignored.json", "collection-choices.json"];
+const DATA: &[&str] = &["playtime.json", "ignored.json", "collection-choices.json", "collections-read.json"];
 const MAX: u64 = 50 * 1024 * 1024;
 
 #[derive(Serialize, Deserialize)]

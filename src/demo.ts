@@ -571,6 +571,7 @@ const demoCheck: CheckReport = {
   gameUpdated: now() - 20 * 86400,
 };
 
+let demoChosen = false;
 const demoFindings: CheckReport["findings"] = [
   { key: "plugin-version:9002", tone: "problem", modId: 9002, modName: "Quiet Footsteps", text: "won't load with your game (1.6.1170): it only works with versions of the game before 1.6.629.", detail: "QuietFootsteps.dll says so itself. Look for an update, or switch it off.", actions: ["get", "switchOff", "page"] },
 ];
@@ -1019,9 +1020,13 @@ export async function call(cmd: string, a: Record<string, unknown> = {}): Promis
     case "profile_delete":
       profiles = profiles.filter((p) => p.id !== a.id);
       return;
+    case "profile_use_choices":
+      demoChosen = true;
+      return { done: ["Quiet Footsteps"], left: [] };
     case "profile_check": {
       // The made-up problems for the first profile; the others come out clean.
       const r: CheckReport = a.id === "p1" ? { ...demoCheck, at: now(), loaders: [], loadersMissing: [{ loader: "FKSE", mods: ["Quiet Footsteps"] }], misplaced: [{ modId: 9003, modName: "Pine Forest Textures", extra: "Pine Forest Textures v2", lands: "Data/Pine Forest Textures v2/textures", should: "Data/textures" }], findings: demoFindings, pluginCount: { full: 9, maxFull: 254, light: 4, maxLight: 4096 }, gameLog: demoCrash() } : { ...demoCheck, conflicts: [], plugins: [], needs: [], compat: [], programs: [], at: now() };
+      if (a.id !== "p1" && profiles.find((x) => x.id === a.id)?.collection && profiles.find((x) => x.id === a.id)?.game === "frostrim" && !demoChosen) r.collectionChoices = 1;
       // Only Frostrim has plugins.
       if (profiles.find((x) => x.id === a.id)?.game !== "frostrim") r.loadOrder = [];
       // Loaders that come as a DLL need a Steam launch option under Proton.

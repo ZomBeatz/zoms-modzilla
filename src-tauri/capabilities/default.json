@@ -89,6 +89,7 @@
     "allow-activity-ignore",
     "allow-profiles-order",
     "allow-profile-collection-link",
+    "allow-profile-use-choices",
     "allow-profile-collection-update",
     "allow-profile-addon-save",
     "allow-profile-addon-set",

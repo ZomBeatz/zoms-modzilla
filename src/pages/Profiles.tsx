@@ -239,7 +239,7 @@ function CheckGroup({ tone, count, title, open, onToggle, children }: { tone: "e
 
 /** The conflict check: one summary line, which opens to a line per kind of problem. It starts
  *  closed, since Play asks first when there are problems; Show problems there opens it. */
-function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitchOff, onUpdate, onApply, onTry, tried, onUndoTry, canTry, checking, fixable, onFix, onGet, onAdd, onSwitchOn, onGetAll, onOptions }: { profileId: string; report: CheckReport; gameName: string; gameDomain: string; onCopied: () => void; onSwitchOff: (modId: number) => void; onUpdate: (modId: number, name: string) => Promise<string>; onApply: () => void; onTry: (modIds: number[]) => Promise<void>; tried: { names: string[]; at: number } | null; onUndoTry: () => void; canTry: (modId: number) => boolean; checking: boolean; fixable: number; onFix: () => void; onGet: (modId: number) => void; onAdd: (modId: number) => void; onSwitchOn: (modId: number) => void; onGetAll: (modIds: number[]) => void; onOptions: (modId: number) => void }) {
+function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitchOff, onUpdate, onApply, onTry, tried, onUndoTry, canTry, checking, fixable, onFix, onGet, onAdd, onSwitchOn, onGetAll, onOptions, onUseChoices }: { profileId: string; report: CheckReport; gameName: string; gameDomain: string; onCopied: () => void; onSwitchOff: (modId: number) => void; onUpdate: (modId: number, name: string) => Promise<string>; onApply: () => void; onTry: (modIds: number[]) => Promise<void>; tried: { names: string[]; at: number } | null; onUndoTry: () => void; canTry: (modId: number) => boolean; checking: boolean; fixable: number; onFix: () => void; onGet: (modId: number) => void; onAdd: (modId: number) => void; onSwitchOn: (modId: number) => void; onGetAll: (modIds: number[]) => void; onOptions: (modId: number) => void; onUseChoices: () => Promise<void> }) {
   const ok = problemCount(report) === 0;
   const needs = report.needs ?? [];
   const compat = report.compat ?? [];
@@ -255,6 +255,8 @@ function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitc
   const toggle = (k: string, byDefault: boolean) => setOpen((o) => ({ ...o, [k]: !(o[k] ?? byDefault) }));
   const missingReqs = needs.filter((n) => n.kind === "notDownloaded");
   const [trying, setTrying] = useState(false);
+  const [setting, setSetting] = useState(false);
+  const curated = report.collectionChoices ?? 0;
   // Crash suspects: mods with problems during play just before it. At most three are offered to
   // switch off, and never one other mods need (that would take a lot more with it).
   // A crash log names them itself (Skyrim, Fallout 4); Cyberpunk's come from its asset errors.
@@ -337,7 +339,7 @@ function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitc
         </li>
       ));
 
-  const hasMore = fixCount + warnCount + report.conflicts.length + report.loadOrder.length > 0 || !!report.outOfDate || !!report.gameLog?.crash;
+  const hasMore = fixCount + warnCount + report.conflicts.length + report.loadOrder.length > 0 || curated > 0 || !!report.outOfDate || !!report.gameLog?.crash;
 
   return (
     <div className="panel check-panel">
@@ -373,6 +375,25 @@ function CheckPanel({ profileId, report, gameName, gameDomain, onCopied, onSwitc
           </span>
           <button className="btn sm primary" onClick={onApply}>
             Put mods in without starting
+          </button>
+        </div>
+      )}
+      {curated > 0 && (
+        <div className="out-of-date">
+          <Wand2 size={15} />
+          <span className="grow">
+            <b>{curated === 1 ? "1 mod is" : `${curated} mods are`} waiting for installer options.</b> This profile's collection may say which ones its maker picked. Options you chose yourself stay as they are.
+          </span>
+          <button
+            className="btn sm primary"
+            disabled={setting}
+            onClick={async () => {
+              setSetting(true);
+              await onUseChoices();
+              setSetting(false);
+            }}
+          >
+            {setting ? "Setting up…" : "Use the collection's options"}
           </button>
         </div>
       )}
@@ -1516,6 +1537,20 @@ export function Profiles({ game, setGame, toast, libraryVersion, go, reloadGames
                     const m = mods.find((x) => x.game === open.game && x.modId === modId);
                     const f = m && [...m.files].sort((a, b) => b.downloadedAt - a.downloadedAt)[0];
                     if (m && f) void save({ ...open, mods: [...open.mods, { modId, fileId: f.fileId, enabled: true }] }).then(() => toast(`Added “${m.name}” to “${open.name}”`));
+                  }}
+                  onUseChoices={async () => {
+                    try {
+                      const { done, left } = await api.useChoices(open.id);
+                      toast(
+                        done.length
+                          ? `Set up ${plural(done.length, "mod")} the way the collection has them${left.length ? `; ${left.length} more need you to choose` : ""}. Put the mods in again (or Play) for the game to have the change.`
+                          : "The collection has no options for these mods, so choose them yourself: Choose options is on each one.",
+                      );
+                      api.library().then(setMods, () => {});
+                      autoCheck(open.id);
+                    } catch (e) {
+                      toast((e as Error).message);
+                    }
                   }}
                   onOptions={(modId) => {
                     const mod = mods.find((x) => x.game === open.game && x.modId === modId);

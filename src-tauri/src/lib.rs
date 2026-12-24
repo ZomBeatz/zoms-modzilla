@@ -21,6 +21,7 @@ mod backup;
 mod bg3;
 mod check;
 mod crashlogs;
+mod curated;
 mod collections;
 mod deploy;
 mod disk;
@@ -1135,16 +1136,20 @@ struct CollectionAdded {
     profile: deploy::Profile,
 }
 
-/// Queue every file of a collection (optional ones too, when asked) and make a profile of it.
 /// Read the collection's own file for its curator's installer choices, so mods with installers
-/// go in the way the collection meant. Never stops what it's part of: a problem is only logged.
-async fn learn_choices(app: &App, c: &collections::Collection) {
-    let Some(link) = c.download_link.clone() else { return };
+/// go in the way the collection meant. A problem is logged and given back; adding or updating a
+/// collection carries on without them.
+async fn learn_choices(app: &App, c: &collections::Collection) -> Res<()> {
+    let failed = |m: String| {
+        log::warn(&m);
+        Err(m)
+    };
+    let Some(link) = c.download_link.clone() else { return failed(format!("Nexus Mods gave no file for the collection {}", c.slug)) };
     let got = tokio::time::timeout(std::time::Duration::from_secs(60), app.nexus.collection_archive(&link, 64 * 1024 * 1024)).await;
     let bytes = match got {
         Ok(Ok(b)) => b,
-        Ok(Err(e)) => return log::warn(&format!("Couldn't get {}'s collection file for its installer choices: {}", c.slug, e.message)),
-        Err(_) => return log::warn(&format!("Getting {}'s collection file took too long; its installer choices are left to you", c.slug)),
+        Ok(Err(e)) => return failed(format!("Couldn't get {}'s collection file for its installer choices: {}", c.slug, e.message)),
+        Err(_) => return failed(format!("Getting {}'s collection file took too long; its installer choices are left to you", c.slug)),
     };
     let dir = app.cache_dir.join("collection-files").join(format!("{}-{}", library::safe_name(&c.slug), c.revision.unwrap_or(0)));
     let (game, slug) = (c.game.clone(), c.slug.clone());
@@ -1173,15 +1178,20 @@ async fn learn_choices(app: &App, c: &collections::Collection) {
     .map_err(|e| e.to_string())
     .and_then(|r| r);
     match res {
-        Ok(n) => log::info(&format!("{slug}: noted the curator's installer choices for {n} mods")),
-        Err(e) => log::warn(&format!("{slug}: couldn't read the collection's installer choices: {e}")),
+        Ok(n) => {
+            curated::note_read(&app.data_dir, &slug, c.revision);
+            log::info(&format!("{slug}: noted the curator's installer choices for {n} mods"));
+            Ok(())
+        }
+        Err(e) => failed(format!("{slug}: couldn't read the collection's installer choices: {e}")),
     }
 }
 
+/// Queue every file of a collection (optional ones too, when asked) and make a profile of it.
 async fn add_collection(app: &App, address: &str, optional: bool) -> Res<CollectionAdded> {
     let a = collections::parse(address)?;
     let c = collections::fetch(&app.nexus, &a).await.map_err(|e| e.message)?;
-    learn_choices(app, &c).await;
+    let _ = learn_choices(app, &c).await;
     let files: Vec<_> = c.files.iter().filter(|f| optional || !f.optional).collect();
     // Files already in the library aren't downloaded again; the profile uses them as they are.
     let lib = lib_dir(app);
@@ -1352,7 +1362,7 @@ async fn profile_collection_link_inner(app: &App, p: &deploy::Profile) -> Res<de
     let slug = p.collection.clone().ok_or("This profile wasn't made from a collection.")?;
     let addr = collections::Address { game: p.game.clone(), slug, revision: layers::revision_in(&p.name) };
     let c = collections::fetch(&app.nexus, &addr).await.map_err(|e| e.message)?;
-    learn_choices(app, &c).await;
+    let _ = learn_choices(app, &c).await;
     // Optional files count when the profile has any of them.
     let optional = c.files.iter().any(|f| f.optional && p.mods.iter().any(|m| m.mod_id == f.mod_id));
     let base = base_of(&c, optional);
@@ -1387,7 +1397,7 @@ async fn profile_collection_update(app: State<'_, App>, id: String, revision: Op
     let addr = collections::Address { game: p.game.clone(), slug: old.slug.clone(), revision: if apply { revision } else { None } };
     let c = collections::fetch(&app.nexus, &addr).await.map_err(|e| e.message)?;
     if apply {
-        learn_choices(&app, &c).await;
+        let _ = learn_choices(&app, &c).await;
     }
     let new = base_of(&c, old.optional);
     let mut names: HashMap<u64, String> = c.files.iter().map(|f| (f.mod_id, f.mod_name.clone())).collect();
@@ -1632,6 +1642,8 @@ async fn profile_check(app: State<'_, App>, id: String) -> Res<check::Report> {
             check::count_plugins(&mut r, &p2.game, root, &folder, &ours, plugins_txt.as_deref());
             versions::check(&mut r, &p2.game, root, &folder, &ours);
             smapineeds::check(&mut r, &p2, &mods, root, &folder, &ours);
+            let mods_dir = root.join(&folder);
+            r.collection_choices = curated::could_help(&data2, &p2, &mods, &|file: &str| if find_nocase(&mods_dir, file).is_some() { "Active" } else { "Missing" });
         }
         check::use_order(&mut r, &loot::saved(&data2, &p2.id));
         (r, mods)
@@ -1861,6 +1873,16 @@ async fn apply_profile(app: &App, id: &str) -> Res<deploy::Applied> {
     } else if p.own_saves {
         return Err("This profile keeps its own saves, but Zom's Modzilla doesn't know where this game's saves are. Set its save folder on the Games page.".into());
     }
+    // The collection's installer choices, if they were never read. Tried once per start, and not
+    // for long: the game starts without them too.
+    static TRIED: std::sync::LazyLock<Mutex<HashSet<String>>> = std::sync::LazyLock::new(Default::default);
+    if TRIED.lock().unwrap().insert(p.id.clone()) {
+        match tokio::time::timeout(std::time::Duration::from_secs(20), learn_if_waiting(app, &p)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => log::warn(&format!("{}: its collection's installer choices weren't read: {e}", p.name)),
+            Err(_) => log::warn(&format!("{}: reading its collection's installer choices took too long", p.name)),
+        }
+    }
     let lib = lib_dir(app);
     let data = app.data_dir.clone();
     let game = p.game.clone();
@@ -1868,7 +1890,7 @@ async fn apply_profile(app: &App, id: &str) -> Res<deploy::Applied> {
     let copy = app.settings.lock().unwrap().copy_games.contains(&p.game);
     let data2 = app.data_dir.clone();
     let applied = tokio::task::spawn_blocking(move || {
-        auto_install(&lib, &data2, &p2, &root, &folder);
+        let _ = auto_install(&lib, &data2, &p2, &root, &folder);
         let mods = library::list(&lib);
         let applied = deploy::apply(&data, &deploy::Target { game: &game, root: &root, mod_folder: &folder, prefix: prefix.as_deref(), copy }, &p2, &mods)?;
         // Baldur's Gate 3: .pak mods go in its Mods folder in the prefix, and on its mod list.
@@ -1904,10 +1926,9 @@ async fn apply_profile(app: &App, id: &str) -> Res<deploy::Applied> {
 }
 
 /// Mods in the profile with an installer whose options weren't chosen, but whose collection's
-/// curator chose them: install them that way now. A problem leaves the mod as it was (the check
-/// still says it has an installer).
-fn auto_install(lib: &Path, data: &Path, p: &deploy::Profile, game_root: &Path, mod_folder: &str) {
-    let suggested = fomod::suggested(data);
+/// curator chose them: install them that way now (`curated.rs`). Gives the names set up, and those
+/// still waiting. A problem leaves the mod as it was (the check still says it has an installer).
+fn auto_install(lib: &Path, data: &Path, p: &deploy::Profile, game_root: &Path, mod_folder: &str) -> (Vec<String>, Vec<String>) {
     let mods_dir = game_root.join(mod_folder);
     let state = |file: &str| -> &'static str { if find_nocase(&mods_dir, file).is_some() { "Active" } else { "Missing" } };
     // Stardew Valley's Windows build (under Proton) needs SMAPI's Windows files.
@@ -1950,31 +1971,54 @@ fn auto_install(lib: &Path, data: &Path, p: &deploy::Profile, game_root: &Path, 
                 }
             }
         }
-        let Some(choices) = suggested.get(&format!("{}:{}:{}", p.game, pm.mod_id, pm.file_id)) else { continue };
-        let Ok(dir) = library::find(lib, &p.game, pm.mod_id) else { continue };
-        let Some(meta) = library::read_meta(&dir) else { continue };
-        let Some(f) = meta.files.iter().find(|f| f.file_id == pm.file_id) else { continue };
-        if f.installed.is_some() {
-            continue;
-        }
-        let raw = match &f.unpacked {
-            Some(u) => dir.join(library::safe_name(u)),
-            None => match deploy::unpacked_dir(&meta, f) {
-                Ok(d) => d,
-                Err(_) => continue,
-            },
-        };
-        let Some(root) = fomod::root(&raw) else { continue };
-        let base = library::read_meta(&dir).and_then(|m| m.files.into_iter().find(|x| x.file_id == pm.file_id)).and_then(|x| x.unpacked).unwrap_or_else(|| f.name.clone());
-        let done = fomod::read(&root, &state).and_then(|inst| {
-            let fitted = fomod::fit(&inst, choices);
-            fomod::install(&inst, &fitted, &dir, &base)
-        });
-        match done.and_then(|i| library::set_installed(&dir, pm.file_id, Some(i))) {
-            Ok(()) => log::info(&format!("Installed {} with its collection's installer choices", meta.name)),
-            Err(e) => log::warn(&format!("Couldn't install {} with its collection's choices: {e}", meta.name)),
+    }
+    let mods = library::list(lib);
+    // Unpack what's still packed, so its installer can be seen.
+    for pm in p.mods.iter().filter(|m| m.enabled) {
+        if let Some((m, f)) = mods.iter().find(|m| m.game == p.game && m.mod_id == pm.mod_id).and_then(|m| Some((m, m.files.iter().find(|f| f.file_id == pm.file_id)?))) {
+            if !deploy::gone(m, f) {
+                let _ = deploy::unpacked_dir(m, f);
+            }
         }
     }
+    curated::install(data, p, &library::list(lib), &state)
+}
+
+/// When the profile's collection was added before its installer choices were read (or reading
+/// them failed), read them now. Asked once for each collection revision, and only when a mod is
+/// waiting for them.
+async fn learn_if_waiting(app: &App, p: &deploy::Profile) -> Res<()> {
+    let Some((slug, revision)) = curated::collection_of(p) else { return Ok(()) };
+    if curated::was_read(&app.data_dir, &slug, revision) {
+        return Ok(());
+    }
+    let (lib, p2) = (lib_dir(app), p.clone());
+    let any = tokio::task::spawn_blocking(move || !curated::waiting(&p2, &library::list(&lib)).is_empty()).await.map_err(|e| e.to_string())?;
+    if !any {
+        return Ok(());
+    }
+    let addr = collections::Address { game: p.game.clone(), slug, revision };
+    let c = collections::fetch(&app.nexus, &addr).await.map_err(|e| e.message)?;
+    learn_choices(app, &c).await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ChoicesUsed {
+    done: Vec<String>,
+    left: Vec<String>,
+}
+
+/// Set up the mods waiting for installer options the way the profile's collection has them.
+#[tauri::command]
+async fn profile_use_choices(app: State<'_, App>, id: String) -> Res<ChoicesUsed> {
+    let p = find_profile(&app, &id)?;
+    learn_if_waiting(&app, &p).await?;
+    let _turn = app.profiles.lock().await;
+    let (root, folder, _, _) = game_target(&app, &p.game)?;
+    let (lib, data) = (lib_dir(&app), app.data_dir.clone());
+    let (done, left) = tokio::task::spawn_blocking(move || auto_install(&lib, &data, &p, &root, &folder)).await.map_err(|e| e.to_string())?;
+    Ok(ChoicesUsed { done, left })
 }
 
 /// What went into a game each time it changed, newest first.
@@ -4452,6 +4496,7 @@ pub fn run() {
             activity_ignore,
             profiles_order,
             profile_collection_link,
+            profile_use_choices,
             profile_collection_update,
             profile_addon_save,
             profile_addon_set,

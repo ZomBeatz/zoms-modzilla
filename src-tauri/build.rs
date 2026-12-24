@@ -84,6 +84,7 @@ const COMMANDS: &[&str] = &[
     "activity_ignore",
     "profiles_order",
     "profile_collection_link",
+    "profile_use_choices",
     "profile_collection_update",
     "profile_addon_save",
     "profile_addon_set",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.10
+
+**Mods from older collections get their installer options from the collection.**
+
+- **Use the collection's options:** the check says how many of a collection's mods are waiting for installer options, and one button sets them up the way the collection's maker did.
+- **Play does it too:** a collection added before the app could read those options gets them the next time you press Play or put its mods in.
+- **Updated mods keep the maker's options** when the newer installer still has all of them, and options you chose yourself are never changed.
+- Fixed: installers with a very large options file (over 4 MB) couldn't be opened.
+
 ## 0.0.9
 
 **The check finds far more of what breaks a modded game, with fewer false alarms.**

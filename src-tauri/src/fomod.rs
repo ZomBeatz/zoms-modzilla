@@ -22,7 +22,7 @@ use std::{
 /// Marks a built folder, so placing it never skips a wrapping folder the way a raw mod does.
 pub const MARK: &str = ".zoms-modzilla-installed";
 /// Installers bigger than this aren't read (they're a few kilobytes as a rule).
-const MAX_XML: u64 = 4 * 1024 * 1024;
+const MAX_XML: u64 = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
